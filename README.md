@@ -64,4 +64,8 @@ Voir [`AGENTS.md`](AGENTS.md) et [`security/SECURITY.md`](security/SECURITY.md).
 
 ## Prochaine étape
 
-Après validation de la phase 1, choisir une stratégie d’exécution légère et définir un premier protocole de benchmark reproductible avant tout déploiement.
+Phase 2 ajoute un benchmark reproductible des modèles Ollama dans [`benchmarks/models/`](benchmarks/models/). Il mesure séparément le préchauffage, le TTFT, la latence, les compteurs de tokens, les débits natifs Ollama, la mémoire et la VRAM disponibles, sans exécuter le code généré.
+
+Les résultats de la campagne validée sont dans `benchmarks/models/results/benchmark_results.csv`, `benchmarks/models/results/benchmark_report.md` et `benchmarks/models/results/benchmark_metadata.json`.
+
+Après validation de la phase 2, choisir une stratégie d’exécution légère et préparer le socle de services locaux avant tout déploiement.

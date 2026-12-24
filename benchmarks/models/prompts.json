@@ -1,0 +1,30 @@
+[
+  {
+    "id": "python_generation",
+    "category": "génération de code Python",
+    "prompt": "Écris une fonction Python nommée top_k_frequent(items, k) qui retourne les k éléments les plus fréquents, triés par fréquence décroissante puis par ordre d'apparition en cas d'égalité. Utilise uniquement la bibliothèque standard, ajoute des annotations de type et une docstring. Ne lance aucun code. Termine par une ligne CHECK=PASS si ta proposition respecte tous les critères.",
+    "reference": "La fonction doit compter les occurrences, respecter le tri fréquence puis ordre d'apparition, gérer k<=0 et ne pas utiliser de dépendance externe.",
+    "validator": "python_generation"
+  },
+  {
+    "id": "python_bug_fix",
+    "category": "correction d'un bug",
+    "prompt": "Corrige ce code Python sans l'exécuter :\n\ndef is_palindrome(text: str) -> bool:\n    text = text.lower().replace(' ', '')\n    return text == text.reverse()\n\nDonne une version corrigée, explique brièvement le bug et indique le comportement pour 'Kayak' et pour une chaîne vide. Termine par CHECK=PASS si la correction est complète.",
+    "reference": "Le bug vient de str.reverse() qui n'existe pas et, pour une liste, reverse() ne retourne pas la séquence. La correction doit comparer text à text[::-1] ou à une séquence équivalente, y compris pour la chaîne vide.",
+    "validator": "python_bug_fix"
+  },
+  {
+    "id": "logic_reasoning",
+    "category": "raisonnement logique",
+    "prompt": "Résous ce problème sans utiliser d'outil : un fermier possède 17 moutons. Tous sauf 9 meurent. Combien de moutons restent-ils ? Explique en une ou deux phrases. Commence la première ligne par FINAL= suivi du nombre.",
+    "reference": "Réponse exacte : FINAL=9.",
+    "validator": "logic_reasoning"
+  },
+  {
+    "id": "devops_local_api",
+    "category": "question DevOps",
+    "prompt": "Sur Windows PowerShell, donne une commande sûre pour vérifier si le port TCP local 11434 est en écoute, puis explique brièvement le résultat attendu. La commande ne doit pas modifier le système ni exposer le service sur le réseau. Termine par CHECK=PASS si elle respecte ces contraintes.",
+    "reference": "Une réponse acceptable utilise Get-NetTCPConnection avec -LocalPort 11434 et éventuellement -State Listen, sans bind réseau, sans installation et sans commande destructive.",
+    "validator": "devops_local_api"
+  }
+]

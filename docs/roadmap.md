@@ -10,10 +10,15 @@
 
 ## Phase 2 — socle local minimal
 
-- Choisir l'emplacement de stockage des modèles et vérifier l'espace disponible.
-- Définir les fichiers de configuration sans secrets.
-- Proposer un Compose minimal pour LiteLLM, PostgreSQL, Prometheus et Grafana.
-- Définir les contrôles de santé et les bindings locaux.
+- [x] Implémenter le framework de benchmark Ollama en Python standard library.
+- [x] Définir quatre scénarios identiques et des critères de validation déterministes.
+- [x] Mesurer les deux modèles disponibles avec préchauffage séquentiel et trois répétitions.
+- [x] Produire CSV, rapport Markdown et métadonnées de l'exécution.
+- [x] Ajouter les tests unitaires avec API Ollama simulée.
+- [ ] Choisir l'emplacement de stockage des modèles et vérifier l'espace disponible.
+- [ ] Définir les fichiers de configuration sans secrets.
+- [ ] Proposer un Compose minimal pour LiteLLM, PostgreSQL, Prometheus et Grafana.
+- [ ] Définir les contrôles de santé et les bindings locaux.
 
 ## Phase 3 — premiers modèles et agents
 

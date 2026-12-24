@@ -1,0 +1,43 @@
+{
+  "run_type": "combined_sequential_runs",
+  "created_at": "2026-12-24T11:43:10+01:00",
+  "models": [
+    "qwen3:1.7b",
+    "qwen3:4b"
+  ],
+  "prompts_file": "C:\\Users\\Farah\\Documents\\Codex\\2026-12-24\\mission-1-initialisation-du-projet-phase\\localvibecoding-lab\\benchmarks\\models\\prompts.json",
+  "output_dir": "C:\\Users\\Farah\\Documents\\Codex\\2026-12-24\\mission-1-initialisation-du-projet-phase\\localvibecoding-lab\\benchmarks\\models\\results",
+  "repetitions": 3,
+  "request_parameters": {
+    "temperature": 0.0,
+    "num_ctx": 2048,
+    "num_predict": 256,
+    "think": false,
+    "stream": true,
+    "keep_alive": "5m"
+  },
+  "source_runs": [
+    "qwen3:1.7b run captured at 2026-12-24T11:11:32+01:00",
+    "qwen3:4b run captured at 2026-12-24T11:31:41+01:00"
+  ],
+  "warmups": [
+    {
+      "model": "qwen3:1.7b",
+      "api_success": true,
+      "ttft_s": 167.08682229998522,
+      "wall_total_s": 189.48378520016558,
+      "source": "first benchmark run log"
+    },
+    {
+      "model": "qwen3:4b",
+      "api_success": true,
+      "ttft_s": 9.275803300086409,
+      "wall_total_s": 50.16201850003563,
+      "source": "results-qwen4/benchmark_metadata.json"
+    }
+  ],
+  "rows_written": 24,
+  "api_errors": 0,
+  "quality_successes": 9,
+  "no_generated_code_executed": true
+}

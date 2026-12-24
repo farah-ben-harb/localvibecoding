@@ -19,7 +19,7 @@ venv/
 env/
 
 # Modèles et artefacts volumineux
-models/
+/models/
 *.gguf
 *.safetensors
 *.bin
