@@ -1,0 +1,60 @@
+# Architecture cible
+
+## Vue logique
+
+```mermaid
+flowchart LR
+    A[Agents IA / harness] --> G[LiteLLM gateway]
+    G --> O[Ollama]
+    G -. optionnel .-> V[vLLM]
+    O --> M[LLM local]
+    V --> M
+    A --> X[MCP servers]
+    G --> P[(PostgreSQL)]
+    A --> P
+    G --> PR[Prometheus]
+    A --> PR
+    PR --> GR[Grafana]
+```
+
+## Composants
+
+### Agents et harness
+
+Les agents de programmation orchestrent les tâches, utilisent des outils contrôlés et produisent des traces exploitables. Chaque harness devra préciser son modèle, ses outils, ses permissions, son contexte et ses critères de succès.
+
+### LiteLLM
+
+LiteLLM est la façade API locale et le point de contrôle commun. Il devra fournir le routage, la normalisation des appels, les limites, les journaux techniques et, si nécessaire, les politiques par agent. Son écoute par défaut doit rester limitée à `127.0.0.1`.
+
+### Ollama et vLLM
+
+Ollama est le backend prioritaire pour les essais locaux légers. vLLM est une option future pour un environnement GPU/mémoire plus adapté ; il n'est pas présumé viable sur la machine inventoriée sans validation spécifique. Les modèles restent des dépendances explicites et ne sont pas téléchargés par défaut.
+
+### LLM local
+
+Les modèles open-weight sont sélectionnés selon la VRAM, la RAM, le contexte, la licence, la latence et la qualité sur les tâches visées. Les résultats doivent être reliés à un identifiant de modèle et à un protocole de benchmark versionné.
+
+### PostgreSQL
+
+PostgreSQL pourra stocker les métadonnées d'exécution, les tâches, les évaluations, les traces synthétiques et les résultats structurés. Les prompts ou données sensibles ne doivent pas y être persistés sans politique explicite de rétention et de protection.
+
+### MCP
+
+Les serveurs MCP fourniront des outils spécialisés aux agents. Ils devront appliquer le principe du moindre privilège, limiter les chemins accessibles, valider les entrées et journaliser les opérations importantes. Leur transport et leur exposition seront locaux par défaut.
+
+### Prometheus et Grafana
+
+Prometheus collectera les métriques techniques et de benchmark ; Grafana les visualisera localement. Les tableaux de bord devront distinguer les mesures observées des agrégations et conserver les paramètres de collecte.
+
+## Flux de requête cible
+
+1. Un agent soumet une tâche à LiteLLM.
+2. LiteLLM applique le routage et les limites vers Ollama ou, plus tard, vLLM.
+3. Le backend exécute le modèle local et renvoie la réponse.
+4. Les métadonnées utiles sont enregistrées dans PostgreSQL et les métriques dans Prometheus.
+5. Grafana affiche les métriques sans exposer de service sur Internet.
+
+## Contraintes de la phase 1
+
+Cette documentation ne constitue pas un déploiement. Aucun Docker Compose, service, modèle ou dashboard n'a été démarré dans cette phase.
