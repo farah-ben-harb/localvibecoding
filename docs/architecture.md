@@ -13,6 +13,12 @@ La configuration YAML gère les routes. LiteLLM lit `DATABASE_URL` au démarrage
 
 Les futurs profils OpenCode et Claude Code disposent chacun d’une clé virtuelle et d’un seul alias autorisé. Le filtre réserve les routes de création et de révocation à la clé maître. La [procédure IAM](iam-and-virtual-keys.md) décrit les limites et la rotation.
 
+## Clients de phase 5
+
+OpenCode utilise `POST /v1/chat/completions` avec le 1.7B. Claude Code utilise `POST /v1/messages` avec le 4B. Le filtre vérifie les alias et les formats, puis LiteLLM applique l’authentification et les quotas. Les deux flux rejoignent Ollama. Le contrôle de consommation lit les agrégats PostgreSQL par alias et fenêtre d’exécution.
+
+Le banc de test crée un espace de travail et un profil client distincts par scénario. Le vérificateur interprète un sous-ensemble arithmétique limité de Python. Les commandes de test et les fichiers réels du projet restent hors de portée des outils des agents.
+
 ## Architecture cible
 
 ## Vue logique

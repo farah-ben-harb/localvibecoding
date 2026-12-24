@@ -4,7 +4,16 @@ Plateforme locale et sécurisée pour expérimenter plusieurs agents IA de progr
 
 ## État du projet
 
-Phase 4 — PostgreSQL local et clés virtuelles LiteLLM sous Windows.
+Phase 5 — essais OpenCode et Claude Code via LiteLLM local sous Windows.
+
+Après démarrage des services, lancer un seul scénario à la fois. Les scripts chargent les clés virtuelles depuis DPAPI et utilisent un répertoire isolé par essai.
+
+```powershell
+.\scripts\Start-OpenCode.ps1 generation
+.\scripts\Start-ClaudeCode.ps1 generation
+```
+
+Le rapport décrit les essais réussis et les limites. [Validation](docs/phase5-validation.md) · [OpenCode](docs/agents/opencode.md) · [Claude Code](docs/agents/claude-code.md) · [Outils](docs/agents/tool-calling.md)
 
 Depuis la racine du projet, utiliser PowerShell 7 avec Ollama déjà actif sur `127.0.0.1:11434`. Pour recréer l’environnement dédié, utiliser Python 3.10 x64 et uv.
 
@@ -90,4 +99,4 @@ Phase 2 ajoute un benchmark reproductible des modèles Ollama dans [`benchmarks/
 
 Les résultats de la campagne validée sont dans `benchmarks/models/results/benchmark_results.csv`, `benchmarks/models/results/benchmark_report.md` et `benchmarks/models/results/benchmark_metadata.json`.
 
-Après validation de la phase 4, préparer les essais des agents avec leurs identités dédiées.
+Avant la phase 6, valider la stabilité de la lecture de fichiers et des réponses du 4B.
