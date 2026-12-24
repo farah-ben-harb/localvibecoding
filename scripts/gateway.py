@@ -13,7 +13,7 @@ KEY = STATE / "master.secret"
 CONFIG = ROOT / "config" / "litellm.yaml"
 HOST, PORT = "127.0.0.1", 4000
 ALIASES = {"local-qwen-1.7b", "local-qwen-4b"}
-ADMIN_ROUTES = {"/key/generate", "/key/delete"}
+ADMIN_ROUTES = {"/key/generate", "/key/delete", "/key/update"}
 
 
 def master_key(create=False):
@@ -30,22 +30,6 @@ def master_key(create=False):
     return key
 
 
-def allowed_chat(body):
-    """Écarte les options de routage, les URL et les outils fournis par le client."""
-    data = json.loads(body)
-    fields = {"model", "messages", "stream", "temperature", "max_tokens", "reasoning_effort"}
-    if not isinstance(data, dict) or data.keys() - fields or data.get("model") not in ALIASES:
-        return False
-    if data.get("reasoning_effort", "none") != "none":
-        return False
-    messages = data.get("messages")
-    return isinstance(messages, list) and bool(messages) and all(
-        isinstance(m, dict) and m.keys() == {"role", "content"}
-        and m["role"] in ("user", "assistant", "system") and isinstance(m["content"], str)
-        for m in messages
-    )
-
-
 async def local_only(scope, receive, send):
     from starlette.responses import Response
 
@@ -57,23 +41,41 @@ async def local_only(scope, receive, send):
         expected = b"Bearer " + os.environ["LITELLM_MASTER_KEY"].encode()
         if len(auth) != 1 or not hmac.compare_digest(auth[0], expected):
             return await Response(status_code=401)(scope, receive, send)
+        if route[1] == "/key/update" and not (STATE / "quota-maintenance").is_file():
+            return await Response(status_code=404)(scope, receive, send)
         return await app(scope, receive, send)
     if route == ("GET", "/health/liveliness"):
         return await app(scope, receive, send)
     if route == ("GET", "/v1/models"):
         return await app(scope, receive, send)
-    if route != ("POST", "/v1/chat/completions"):
+    if __package__:
+        from .agent_protocol import CHAT, MESSAGES, prepare, measurement
+    else:
+        from agent_protocol import CHAT, MESSAGES, prepare, measurement
+    if route[0] != "POST" or route[1] not in (CHAT, MESSAGES):
         return await Response(status_code=404)(scope, receive, send)
     from starlette.requests import Request
 
+    if any(k in (b"litellm-disable-message-redaction", b"litellm-api-key", b"x-litellm-api-key")
+           for k, _ in scope["headers"]):
+        return await Response(status_code=400)(scope, receive, send)
     request = Request(scope, receive)
     try:
-        body = await request.body()
-        if not allowed_chat(body):
-            raise ValueError
-    except (ValueError, TypeError):
+        body = bytearray()
+        async for part in request.stream():
+            if len(body) + len(part) > 65536:
+                return await Response(status_code=413)(scope, receive, send)
+            body.extend(part)
+        data = prepare(body, route[1], ALIASES)
+        body = json.dumps(data).encode()
+    except (ValueError, TypeError, KeyError, AttributeError):
+        measurement(route[1], {}, 400, STATE / "agent-metrics.jsonl")
         return await Response(status_code=400)(scope, receive, send)
-    return await app(scope, replay(body, receive), send)
+    async def record(message):
+        if message["type"] == "http.response.start":
+            measurement(route[1], data, message["status"], STATE / "agent-metrics.jsonl")
+        await send(message)
+    return await app(scope, replay(body, receive), record)
 
 
 def replay(body, receive):

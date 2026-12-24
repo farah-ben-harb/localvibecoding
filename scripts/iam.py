@@ -30,6 +30,15 @@ def revoke(key):
     verify("/key/delete", "Révocation", master_key(), {"keys": [key]})
 
 
+def quota(alias, limit):
+    flag = STATE / "quota-maintenance"
+    flag.touch(exist_ok=False)
+    try:
+        verify("/key/update", "Quota TPM", master_key(), {"key": read(alias), "tpm_limit": limit})
+    finally:
+        flag.unlink()
+
+
 def manage(action, alias):
     path = STATE / (alias + ".secret")
     if action == "create":
@@ -91,12 +100,14 @@ def validate():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["create", "rotate", "revoke", "validate"])
+    parser.add_argument("action", choices=["create", "rotate", "revoke", "validate", "raise-tpm", "restore-tpm"])
     parser.add_argument("alias", choices=PROFILES, nargs="?")
     args = parser.parse_args()
     try:
         if args.action == "validate":
             validate()
+        elif args.action in ("raise-tpm", "restore-tpm"):
+            quota(args.alias, 8192 if args.action == "raise-tpm" else PROFILES[args.alias][2])
         else:
             manage(args.action, args.alias)
     except Exception as error:
