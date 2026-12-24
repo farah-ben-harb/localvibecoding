@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "defaultMode": "dontAsk",
+    "allow": ["Read(./sample.py)"],
+    "deny": ["Bash", "PowerShell", "Edit", "Write", "WebFetch", "WebSearch", "Agent", "mcp__*"]
+  },
+  "includeCoAuthoredBy": false,
+  "enableAllProjectMcpServers": false
+}

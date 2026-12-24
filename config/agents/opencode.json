@@ -1,0 +1,49 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "lab/local-qwen-1.7b",
+  "default_agent": "lab",
+  "policies": [
+    {"action": "provider.use", "resource": "*", "effect": "deny"},
+    {"action": "provider.use", "resource": "lab", "effect": "allow"}
+  ],
+  "snapshots": false,
+  "update": "disable",
+  "share": "disabled",
+  "automations": false,
+  "warming": false,
+  "websearch": false,
+  "formatter": false,
+  "lsp": false,
+  "compaction": {"auto": false, "background": false},
+  "providers": {
+    "ollama": {"settings": {"baseURL": "http://127.0.0.1:1/v1"}},
+    "lab": {
+      "name": "LiteLLM local",
+      "env": ["LAB_OPENCODE_KEY"],
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {"baseURL": "http://127.0.0.1:4000/v1"},
+      "models": {
+        "local-qwen-1.7b": {
+          "name": "Qwen3 local",
+          "limit": {"context": 4096, "output": 256},
+          "capabilities": {"tools": true, "input": ["text"], "output": ["text"]}
+        }
+      }
+    }
+  },
+  "permissions": [
+    {"action": "*", "resource": "*", "effect": "deny"},
+    {"action": "read", "resource": "sample.py", "effect": "allow"},
+    {"action": "external_directory", "resource": "*", "effect": "deny"}
+  ],
+  "agents": {
+    "title": {"disabled": true},
+    "summary": {"disabled": true},
+    "lab": {
+      "mode": "primary",
+      "model": "lab/local-qwen-1.7b",
+      "steps": 3,
+      "system": "Réponds brièvement. Pour du code, renvoie uniquement le code Python demandé. Lis uniquement sample.py si nécessaire. N’utilise aucun shell."
+    }
+  }
+}
