@@ -1,4 +1,17 @@
-# Architecture cible
+# Architecture du laboratoire
+
+## Déploiement actuel
+
+Le client de vérification contacte LiteLLM 1.115.0 via Uvicorn sur `http://127.0.0.1:4000/v1`. Le proxy appelle `http://127.0.0.1:11434/api/chat` via le fournisseur `ollama_chat`. Ollama charge les modèles locaux à la demande.
+
+| Alias | Modèle Ollama | Rôle |
+|---|---|---|
+| `local-qwen-1.7b` | `qwen3:1.7b` | Principal |
+| `local-qwen-4b` | `qwen3:4b` | Secondaire |
+
+La configuration YAML gère les routes. Le serveur lit l’environnement au démarrage. Le stockage des clés virtuelles, les budgets persistants et la rotation planifiée nécessitent une base de données. Le test d’administration utilise la clé maître. Les agents attendent une authentification distincte.
+
+## Architecture cible
 
 ## Vue logique
 
