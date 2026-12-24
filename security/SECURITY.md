@@ -31,6 +31,14 @@
 
 Le premier lancement génère 32 octets aléatoires avec `secrets.token_hex`. Windows DPAPI chiffre la clé dans `.gateway/master.secret` pour le compte courant. Git ignore ce dossier. Le serveur déchiffre la clé en mémoire et renseigne `LITELLM_MASTER_KEY` dans son propre processus. Le vérificateur utilise la même protection. Réserver la clé à l’administration et aux tests.
 
-Le filtre autorise uniquement la santé, la liste des modèles et le chat textuel des deux alias. Les requêtes de chat excluent les surcharges de fournisseur et les outils. Les scripts contrôlent les adresses d’écoute. Un processus local peut appeler Ollama directement ou accéder aux secrets du même compte Windows. Cette configuration suppose un poste de confiance.
+Le filtre autorise la santé, la liste des modèles et le chat textuel des deux alias. La création et la révocation de clés exigent la clé maître. Les requêtes de chat excluent les surcharges de fournisseur et les outils. Les scripts contrôlent les adresses d’écoute. Un processus local peut appeler Ollama directement ou accéder aux secrets du même compte Windows. Cette configuration suppose un poste de confiance.
 
-La configuration désactive la télémétrie, la journalisation des messages et les journaux de dépenses et d’erreurs en base. Les sorties du serveur et les journaux d’accès Uvicorn sont désactivés. Le vérificateur affiche uniquement des statuts et des mesures. Les journaux propres à Ollama dépendent de son réglage local.
+La configuration désactive la télémétrie, la journalisation des messages et les journaux d’erreurs en base. Les compteurs de consommation restent actifs. Les sorties du serveur et les journaux d’accès Uvicorn sont désactivés. Le vérificateur affiche uniquement des statuts et des mesures. Les journaux propres à Ollama dépendent de son réglage local.
+
+## PostgreSQL et identités
+
+DPAPI protège les mots de passe, les clés virtuelles et le sel de LiteLLM. Les permissions NTFS limitent les fichiers sensibles au compte courant, à SYSTEM et aux administrateurs. Les secrets déchiffrés restent accessibles au processus qui les utilise. Les sauvegardes PostgreSQL sont sensibles et protégées par les ACL du dossier. Prévoir un stockage chiffré pour toute copie externe.
+
+PostgreSQL écoute uniquement sur 127.0.0.1 avec SCRAM-SHA-256. Les journaux de requêtes et de paramètres sont désactivés. L’application utilise un compte propriétaire de sa base pour les migrations. Un compromis de ce compte permettrait de modifier les données et le schéma de cette base.
+
+Le watchdog de processus Prisma est désactivé sur Windows en raison du comportement de `os.kill`. Le contrôle de démarrage reste actif. En cas de panne, vérifier la base puis redémarrer LiteLLM. Les quotas sont locaux au processus et la rotation par remplacement implique une courte coexistence des clés.

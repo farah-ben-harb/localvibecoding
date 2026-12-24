@@ -22,21 +22,28 @@
 - [x] Installer le proxy dans un environnement isolé et vérifier les dépendances.
 - [x] Configurer les deux alias, le contrôle d’accès et les scripts PowerShell.
 - [x] Vérifier les routes HTTP, le streaming et la latence du modèle principal.
-- [ ] Validation de la phase 3.
+- [x] Validation de la phase 3 et fusion de la PR #2.
 
-## Phase 4 — agents et outils
+## Phase 4 — PostgreSQL et IAM
 
-- Définir une identité distincte par agent et les permissions associées.
+- [x] Installer le cluster local, vérifier SCRAM et appliquer les migrations.
+- [x] Créer et tester deux profils avec quotas, suivi, rotation et révocation.
+- [x] Vérifier la persistance, les permissions et le catalogue de sauvegarde.
+- [ ] Validation de la phase 4 avant fusion.
+
+## Phase 5 — agents et outils
+
+- Utiliser les identités distinctes définies en phase 4.
 - Définir un agent de programmation avec permissions minimales.
 - Ajouter un serveur MCP local et tester la validation des chemins.
 
-## Phase 5 — benchmarks reproductibles
+## Phase 6 — benchmarks reproductibles
 
 - Définir un jeu de tâches versionné et non sensible.
 - Capturer latence, tokens, mémoire, erreurs et qualité.
 - Comparer les modèles et les harness sans inventer ni extrapoler les scores.
 
-## Phase 6 — durcissement et CI
+## Phase 7 — durcissement et CI
 
 - Ajouter les tests automatisés, scans de secrets et contrôles de configuration.
 - Documenter sauvegarde, rétention, mises à jour et réponse à incident.
