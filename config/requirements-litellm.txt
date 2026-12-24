@@ -1,1 +1,4 @@
 litellm[proxy]==1.115.0
+prisma==0.15.0
+litellm-proxy-extras==0.4.128
+psycopg[binary]==3.3.11
