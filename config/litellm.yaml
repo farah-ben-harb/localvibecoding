@@ -10,7 +10,7 @@ model_list:
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY
-  disable_spend_logs: true
+  disable_spend_logs: false
   disable_error_logs: true
   store_model_in_db: false
 

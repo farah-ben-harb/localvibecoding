@@ -4,7 +4,7 @@ Plateforme locale et sécurisée pour expérimenter plusieurs agents IA de progr
 
 ## État du projet
 
-Phase 3 — passerelle LiteLLM locale sur Windows.
+Phase 4 — PostgreSQL local et clés virtuelles LiteLLM sous Windows.
 
 Depuis la racine du projet, utiliser PowerShell 7 avec Ollama déjà actif sur `127.0.0.1:11434`. Pour recréer l’environnement dédié, utiliser Python 3.10 x64 et uv.
 
@@ -14,16 +14,19 @@ uv pip install --python .venv\Scripts\python.exe --only-binary :all: -r config/r
 uv pip check --python .venv\Scripts\python.exe
 ```
 
-Le premier démarrage crée la clé locale. Le contrôle simple teste la santé et les alias. L’option `--full` vérifie aussi l’authentification, la conversation et le streaming. L’option `--measure` ajoute une comparaison de latence.
+Pour une première installation, suivre le [guide PostgreSQL](docs/postgresql-integration.md). Pour un cluster existant arrêté, démarrer PostgreSQL avant LiteLLM. Le contrôle simple teste la base, la santé et les alias. L’option `--full` vérifie aussi l’authentification, la conversation et le streaming. L’option `--measure` ajoute une comparaison de latence.
 
 ```powershell
+.venv\Scripts\python.exe scripts/postgresql.py start
 .\scripts\Start-LiteLLM.ps1
-.\scripts\Test-LiteLLM.ps1 --full --measure
+.\scripts\Test-LiteLLM.ps1 --full
+.venv\Scripts\python.exe scripts/postgresql.py usage
 .venv\Scripts\python.exe -m unittest discover -s tests -v
 .\scripts\Stop-LiteLLM.ps1
+.venv\Scripts\python.exe scripts/postgresql.py stop
 ```
 
-Consulter le [rapport de phase 3](docs/gateway-validation.md) et la [politique de sécurité](security/SECURITY.md) avant de connecter un client.
+Consulter le [rapport de phase 4](docs/phase4-validation.md), le [guide IAM](docs/iam-and-virtual-keys.md) et la [politique de sécurité](security/SECURITY.md) avant de connecter un client.
 
 - dépôt Git local initialisé sur la branche `main` ;
 - structure modulaire créée ;
@@ -87,4 +90,4 @@ Phase 2 ajoute un benchmark reproductible des modèles Ollama dans [`benchmarks/
 
 Les résultats de la campagne validée sont dans `benchmarks/models/results/benchmark_results.csv`, `benchmarks/models/results/benchmark_report.md` et `benchmarks/models/results/benchmark_metadata.json`.
 
-Après validation de la phase 3, définir les permissions et l’authentification dédiées aux agents.
+Après validation de la phase 4, préparer les essais des agents avec leurs identités dédiées.

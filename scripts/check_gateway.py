@@ -23,7 +23,7 @@ def request(path, key=None, payload=None, port=PORT):
     headers = {"Content-Type": "application/json"}
     if key:
         headers["Authorization"] = "Bearer " + key
-    data = json.dumps(payload).encode() if payload else None
+    data = json.dumps(payload).encode() if payload is not None else None
     conn = http.client.HTTPConnection(HOST, port, timeout=180 if data else 5)
     start = time.perf_counter()
     try:
@@ -31,7 +31,7 @@ def request(path, key=None, payload=None, port=PORT):
         result = conn.getresponse()
         if result.status != 200:
             return result.status, None, None
-        if path == CHAT and payload["stream"]:
+        if path == CHAT and payload.get("stream"):
             value = parse_stream(result)
         else:
             raw = result.read()

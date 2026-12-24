@@ -9,7 +9,9 @@ Le client de vérification contacte LiteLLM 1.115.0 via Uvicorn sur `http://127.
 | `local-qwen-1.7b` | `qwen3:1.7b` | Principal |
 | `local-qwen-4b` | `qwen3:4b` | Secondaire |
 
-La configuration YAML gère les routes. Le serveur lit l’environnement au démarrage. Le stockage des clés virtuelles, les budgets persistants et la rotation planifiée nécessitent une base de données. Le test d’administration utilise la clé maître. Les agents attendent une authentification distincte.
+La configuration YAML gère les routes. LiteLLM lit `DATABASE_URL` au démarrage et utilise Prisma pour accéder à PostgreSQL 17.12 sur `127.0.0.1:5432`. La base `litellm` conserve les identités, les restrictions et les compteurs d’usage. Le compte `litellm_app` possède cette seule base. Le serveur charge ses secrets depuis DPAPI.
+
+Les futurs profils OpenCode et Claude Code disposent chacun d’une clé virtuelle et d’un seul alias autorisé. Le filtre réserve les routes de création et de révocation à la clé maître. La [procédure IAM](iam-and-virtual-keys.md) décrit les limites et la rotation.
 
 ## Architecture cible
 
