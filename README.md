@@ -4,7 +4,26 @@ Plateforme locale et sécurisée pour expérimenter plusieurs agents IA de progr
 
 ## État du projet
 
-Phase 1 — initialisation du projet.
+Phase 3 — passerelle LiteLLM locale sur Windows.
+
+Depuis la racine du projet, utiliser PowerShell 7 avec Ollama déjà actif sur `127.0.0.1:11434`. Pour recréer l’environnement dédié, utiliser Python 3.10 x64 et uv.
+
+```powershell
+uv venv --no-python-downloads --python "C:\Program Files\Python310\python.exe" .venv
+uv pip install --python .venv\Scripts\python.exe --only-binary :all: -r config/requirements-litellm.txt
+uv pip check --python .venv\Scripts\python.exe
+```
+
+Le premier démarrage crée la clé locale. Le contrôle simple teste la santé et les alias. L’option `--full` vérifie aussi l’authentification, la conversation et le streaming. L’option `--measure` ajoute une comparaison de latence.
+
+```powershell
+.\scripts\Start-LiteLLM.ps1
+.\scripts\Test-LiteLLM.ps1 --full --measure
+.venv\Scripts\python.exe -m unittest discover -s tests -v
+.\scripts\Stop-LiteLLM.ps1
+```
+
+Consulter le [rapport de phase 3](docs/gateway-validation.md) et la [politique de sécurité](security/SECURITY.md) avant de connecter un client.
 
 - dépôt Git local initialisé sur la branche `main` ;
 - structure modulaire créée ;
@@ -68,4 +87,4 @@ Phase 2 ajoute un benchmark reproductible des modèles Ollama dans [`benchmarks/
 
 Les résultats de la campagne validée sont dans `benchmarks/models/results/benchmark_results.csv`, `benchmarks/models/results/benchmark_report.md` et `benchmarks/models/results/benchmark_metadata.json`.
 
-Après validation de la phase 2, choisir une stratégie d’exécution légère et préparer le socle de services locaux avant tout déploiement.
+Après validation de la phase 3, définir les permissions et l’authentification dédiées aux agents.

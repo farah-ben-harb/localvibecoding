@@ -27,4 +27,10 @@
 - versions épinglées et provenance documentée pour les images et dépendances ;
 - sauvegarde et rétention définies avant de stocker des traces ou prompts.
 
-Cette politique est un socle de phase 1 ; elle devra être complétée avant tout déploiement.
+## Passerelle Windows
+
+Le premier lancement génère 32 octets aléatoires avec `secrets.token_hex`. Windows DPAPI chiffre la clé dans `.gateway/master.secret` pour le compte courant. Git ignore ce dossier. Le serveur déchiffre la clé en mémoire et renseigne `LITELLM_MASTER_KEY` dans son propre processus. Le vérificateur utilise la même protection. Réserver la clé à l’administration et aux tests.
+
+Le filtre autorise uniquement la santé, la liste des modèles et le chat textuel des deux alias. Les requêtes de chat excluent les surcharges de fournisseur et les outils. Les scripts contrôlent les adresses d’écoute. Un processus local peut appeler Ollama directement ou accéder aux secrets du même compte Windows. Cette configuration suppose un poste de confiance.
+
+La configuration désactive la télémétrie, la journalisation des messages et les journaux de dépenses et d’erreurs en base. Les sorties du serveur et les journaux d’accès Uvicorn sont désactivés. Le vérificateur affiche uniquement des statuts et des mesures. Les journaux propres à Ollama dépendent de son réglage local.
