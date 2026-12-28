@@ -13,3 +13,5 @@ Lancer séparément les commandes. Les sondes par profil vérifient l’authenti
 Le 1.7B a d’abord répondu sans outil. Une formulation explicite a produit un appel et le retour 37 a été intégré correctement. Le 4B a reçu HTTP 200 avec la définition d’outil mais n’a émis aucun bloc `tool_use`. Le cycle de retour Anthropic reste donc non validé. Les deux flux ont atteint leur marqueur de fin.
 
 Les modèles annoncent le support des outils. Le contexte effectif observé est de 4096 tokens pour les deux. La passerelle plafonne les sorties à 256 tokens. Le support annoncé ne garantit pas la sélection correcte d’un outil. Le 1.7B annonce la désactivation du thinking, tandis que le 4B expose uniquement le niveau actif. Des marqueurs de raisonnement ont persisté dans les réponses malgré les paramètres de désactivation.
+
+La [phase 5 bis](../phase5-validation.md#phase-5-bis--28-décembre-2026) a validé le cycle Anthropic avec le 1.7B et les outils MCP des deux clients. Le résultat initial du 4B reste celui décrit ci-dessus.

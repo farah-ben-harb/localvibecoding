@@ -4,7 +4,7 @@ Plateforme locale et sécurisée pour expérimenter plusieurs agents IA de progr
 
 ## État du projet
 
-Phase 5 — essais OpenCode et Claude Code via LiteLLM local sous Windows.
+Phase 5 bis — qualification locale des deux agents avec Qwen3 1.7B. Le [guide de diagnostic](docs/agents/troubleshooting.md) détaille les essais isolés, les clés temporaires et les seuils mémoire. Les commandes historiques ci-dessous utilisent les profils permanents.
 
 Après démarrage des services, lancer un seul scénario à la fois. Les scripts chargent les clés virtuelles depuis DPAPI et utilisent un répertoire isolé par essai.
 

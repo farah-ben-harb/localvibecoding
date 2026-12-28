@@ -19,6 +19,10 @@ OpenCode utilise `POST /v1/chat/completions` avec le 1.7B. Claude Code utilise `
 
 Le banc de test crée un espace de travail et un profil client distincts par scénario. Le vérificateur interprète un sous-ensemble arithmétique limité de Python. Les commandes de test et les fichiers réels du projet restent hors de portée des outils des agents.
 
+### Qualification de phase 5 bis
+
+Les deux clients utilisent temporairement `local-qwen-1.7b` via leurs routes habituelles. Le serveur MCP de test communique par entrée et sortie standard dans le répertoire du scénario. Il permet uniquement les opérations déclarées sur `sample.py` et les assertions du banc. La passerelle mesure le premier fragment de réponse et la durée du flux. Le [diagnostic](agents/troubleshooting.md) décrit les limites de ces mesures.
+
 ## Architecture cible
 
 ## Vue logique

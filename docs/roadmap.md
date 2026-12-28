@@ -39,6 +39,13 @@
 - [ ] Stabiliser la lecture, les outils Anthropic et la consommation du 4B.
 - [ ] Préparer les contrôles MCP lors d’une phase dédiée.
 
+## Phase 5 bis — diagnostic des agents
+
+- [x] Vérifier les deux routes et les actions sur fichiers avec le 1.7B.
+- [x] Contrôler les corrections après échec des tests et révoquer les clés temporaires.
+- [ ] Requalifier le format des réponses OpenCode et la stabilité sous pression mémoire.
+- [ ] Attendre la validation de la PR #6 avant intégration.
+
 ## Phase 6 — benchmarks reproductibles
 
 - Définir un jeu de tâches versionné et non sensible.
