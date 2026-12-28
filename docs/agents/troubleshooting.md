@@ -26,19 +26,19 @@ Utiliser PowerShell depuis la racine du projet, en compte standard, avec Ollama 
 Get-CimInstance Win32_OperatingSystem | Select-Object FreePhysicalMemory
 ollama ps
 nvidia-smi
-.venv\Scripts\python.exe scripts/postgresql.py start
+.venv312\Scripts\python.exe scripts/postgresql.py start
 .\scripts\Start-LiteLLM.ps1
 Get-NetTCPConnection -LocalPort 4000,11434,5432 -State Listen | Select-Object LocalAddress,LocalPort
-.venv\Scripts\python.exe scripts/diagnose_agents.py iam
+.venv312\Scripts\python.exe scripts/diagnose_agents.py iam
 ```
 
 Le verrou partagé refuse les campagnes concurrentes. Le contrôle `/api/ps` refuse un autre modèle chargé. La protection interrompt à moins de 1 536 Mio libres et le lanceur exige 2 048 Mio avant chaque scénario agent. Le suivi échantillonne la RAM et la VRAM via `psutil` et `nvidia-smi`. Une valeur absente reste inconnue. Les pics dépendent de la fréquence de mesure.
 
 ```powershell
-.venv\Scripts\python.exe scripts/diagnose_agents.py native
+.venv312\Scripts\python.exe scripts/diagnose_agents.py native
 ollama ps
-.venv\Scripts\python.exe scripts/diagnose_agents.py calibrate
-.venv\Scripts\python.exe scripts/diagnose_agents.py probe
+.venv312\Scripts\python.exe scripts/diagnose_agents.py calibrate
+.venv312\Scripts\python.exe scripts/diagnose_agents.py probe
 ollama ps
 ```
 
@@ -47,14 +47,14 @@ La sonde native utilise `think=false`, 1 024 tokens de contexte, température 0,
 Pour les agents, le plafond est de 256 tokens par réponse. Le modèle utilise `reasoning_effort: none` dans la configuration du proxy. Le lanceur ajoute `/no_think` et fixe `MAX_THINKING_TOKENS=0` pour Claude Code. Des marqueurs de raisonnement subsistent chez OpenCode. La température des agents dépend des clients. Les appels sont limités à un tour pour le texte, deux pour un outil et quatre pour la correction, avec 65 s par scénario et 90 s pour la correction.
 
 ```powershell
-.venv\Scripts\python.exe scripts/qualify_agents.py opencode text tool
-.venv\Scripts\python.exe scripts/qualify_agents.py opencode read create edit
-.venv\Scripts\python.exe scripts/qualify_agents.py opencode test
-.venv\Scripts\python.exe scripts/qualify_agents.py opencode repair
-.venv\Scripts\python.exe scripts/qualify_agents.py claude-code text tool
-.venv\Scripts\python.exe scripts/qualify_agents.py claude-code read create edit
-.venv\Scripts\python.exe scripts/qualify_agents.py claude-code test
-.venv\Scripts\python.exe scripts/qualify_agents.py claude-code repair
+.venv312\Scripts\python.exe scripts/qualify_agents.py opencode text tool
+.venv312\Scripts\python.exe scripts/qualify_agents.py opencode read create edit
+.venv312\Scripts\python.exe scripts/qualify_agents.py opencode test
+.venv312\Scripts\python.exe scripts/qualify_agents.py opencode repair
+.venv312\Scripts\python.exe scripts/qualify_agents.py claude-code text tool
+.venv312\Scripts\python.exe scripts/qualify_agents.py claude-code read create edit
+.venv312\Scripts\python.exe scripts/qualify_agents.py claude-code test
+.venv312\Scripts\python.exe scripts/qualify_agents.py claude-code repair
 ```
 
 Chaque série reçoit une identité temporaire limitée au 1.7B, 8 RPM, 8 192 TPM, une requête simultanée et 30 minutes. La clé maître sert à la création et à la révocation. Les agents reçoivent uniquement leur clé virtuelle. Les deux routes ont renvoyé 401 sans clé et avec clé invalide, 403 pour le 4B, 200 avec autorisation et 401 après révocation. Les profils permanents restent à 6 RPM et 2 048 TPM pour OpenCode et à 2 RPM et 1 024 TPM pour Claude Code.
@@ -79,9 +79,9 @@ Après vérification des révocations, arrêter uniquement les services lancés 
 ```powershell
 ollama stop qwen3:1.7b
 .\scripts\Stop-LiteLLM.ps1
-.venv\Scripts\python.exe scripts/postgresql.py stop
-.venv\Scripts\python.exe -m unittest discover -s tests -v
-uv pip check --python .venv\Scripts\python.exe
+.venv312\Scripts\python.exe scripts/postgresql.py stop
+.venv312\Scripts\python.exe -m unittest discover -s tests -v
+uv pip check --python .venv312\Scripts\python.exe
 ```
 
 ## Qualification sur la machine GPU de l’école

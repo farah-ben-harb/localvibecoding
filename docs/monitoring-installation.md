@@ -1,6 +1,6 @@
 # Installation et utilisation sous Windows 11
 
-Utiliser PowerShell 7 depuis la racine du dépôt, avec le compte Windows du laboratoire. Le [guide PostgreSQL](postgresql-integration.md) prépare le répertoire protégé `D:\localvibecoding-lab` et la base. Prévoir la configuration LiteLLM, Ollama et l’environnement Python 3.10 x64 du projet.
+Utiliser PowerShell 7 depuis la racine du dépôt, avec le compte Windows du laboratoire. Le [guide PostgreSQL](postgresql-integration.md) prépare le répertoire protégé `D:\localvibecoding-lab` et la base. Prévoir la configuration LiteLLM, Ollama et l’environnement Python 3.12 x64 du projet.
 
 ## Première installation
 
@@ -8,8 +8,8 @@ Le script refuse un répertoire de supervision existant, un port occupé, moins 
 
 ```powershell
 .\scripts\Install-Monitoring.ps1
-uv pip install --python .venv\Scripts\python.exe --only-binary :all: -r config/requirements-monitoring.txt
-uv pip check --python .venv\Scripts\python.exe
+uv pip install --python .venv312\Scripts\python.exe --only-binary :all: --require-hashes -r config/requirements-windows.lock
+uv pip check --python .venv312\Scripts\python.exe
 ```
 
 Versions et empreintes épinglées dans le [script](../scripts/Install-Monitoring.ps1). Prometheus 3.17.0 et Grafana OSS 13.4.1 sont les distributions Windows amd64. La dépendance `prometheus-client==0.20.0` est partagée avec LiteLLM. Les autres dépendances directes sont `httpx==0.29.0`, `psutil==7.2.2` et `pywin32==312`.
@@ -21,7 +21,7 @@ Versions et empreintes épinglées dans le [script](../scripts/Install-Monitorin
 Si les services du laboratoire sont arrêtés, lancer PostgreSQL puis LiteLLM avec Ollama déjà actif. Redémarrer LiteLLM après une modification de sa configuration. Le premier lancement de Grafana peut prendre plus d’une minute pour initialiser SQLite.
 
 ```powershell
-.venv\Scripts\python.exe scripts\postgresql.py start
+.venv312\Scripts\python.exe scripts\postgresql.py start
 .\scripts\Start-LiteLLM.ps1
 .\scripts\Start-Monitoring.ps1
 .\scripts\Test-Monitoring.ps1
@@ -30,8 +30,8 @@ Si les services du laboratoire sont arrêtés, lancer PostgreSQL puis LiteLLM av
 Le contrôle attend la première collecte, vérifie les cibles, les règles, les accès et les requêtes des tableaux. Ajouter `-Seconds 60` pour mesurer la mémoire résidente et le CPU des processus de supervision. Les sondes suivantes sont facultatives. La première crée puis révoque une clé temporaire et lance une seule inférence. La seconde invoque le serveur MCP en stdio sur des données locales. Attendre une collecte avant de relire les séries.
 
 ```powershell
-.venv\Scripts\python.exe scripts\probe_metrics.py
-.venv\Scripts\python.exe scripts\mcp_check.py
+.venv312\Scripts\python.exe scripts\probe_metrics.py
+.venv312\Scripts\python.exe scripts\mcp_check.py
 .\scripts\Test-Monitoring.ps1
 ```
 
@@ -40,7 +40,7 @@ Le contrôle attend la première collecte, vérifie les cibles, les règles, les
 Le superviseur crée un mot de passe aléatoire et une clé de chiffrement Grafana sous DPAPI. Pour utiliser le navigateur, choisir un mot de passe personnel dans un terminal interactif avec la commande ci-dessous. La saisie est masquée. Le script actualise la copie DPAPI après vérification de la nouvelle connexion. En cas d’interruption, conserver les deux copies chiffrées et vérifier l’accès avant de recommencer.
 
 ```powershell
-.venv\Scripts\python.exe scripts\grafana_password.py
+.venv312\Scripts\python.exe scripts\grafana_password.py
 ```
 
 Se connecter avec le compte `admin` sur [Grafana](http://127.0.0.1:3000/). Ouvrir [LLM Gateway](http://127.0.0.1:3000/d/lab-gateway), [Infrastructure](http://127.0.0.1:3000/d/lab-infra) ou [Agents et MCP](http://127.0.0.1:3000/d/lab-mcp). La source et les tableaux sont provisionnés depuis `monitoring/grafana/`. Modifier les JSON versionnés pour conserver les changements.
@@ -50,7 +50,7 @@ Se connecter avec le compte `admin` sur [Grafana](http://127.0.0.1:3000/). Ouvri
 ```powershell
 .\scripts\Stop-Monitoring.ps1
 .\scripts\Stop-LiteLLM.ps1
-.venv\Scripts\python.exe scripts\postgresql.py stop
+.venv312\Scripts\python.exe scripts\postgresql.py stop
 ```
 
 La première commande suffit pour arrêter la supervision seule. Elle vérifie le superviseur du projet et demande l’arrêt de ses processus enfants. Les deux autres commandes arrêtent la passerelle et la base. Pour redémarrer, reprendre les commandes de démarrage. Si un marqueur subsiste après une interruption, contrôler le PID, la ligne de commande et les ports avant toute intervention. Conserver les données de `tsdb`, `grafana-data` et les fichiers DPAPI associés.

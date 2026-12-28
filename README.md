@@ -1,115 +1,58 @@
-# localvibecoding
+# LocalVibeCoding AI
 
-Plateforme locale et sécurisée pour expérimenter plusieurs agents IA de programmation avec des LLM open-weight, une passerelle API, des serveurs MCP, du monitoring et des benchmarks reproductibles.
+Laboratoire Windows pour comparer des agents de programmation sur des modèles locaux. OpenCode et Claude Code utilisent LiteLLM avec des clés virtuelles distinctes. Ollama exécute Qwen3 à la demande. PostgreSQL conserve les identités et les compteurs. Le serveur MCP expose sept outils en lecture seule. Prometheus et Grafana suivent les services et le matériel.
 
-## État du projet
+**Version 1.0.0 en préparation.** La [recette finale](docs/final-validation.md) couvre Windows 11. Le [guide GPU](docs/gpu-deployment-guide.md) décrit une qualification Ubuntu à venir. Les résultats disponibles concernent le poste local.
 
-Phase 9 — [tests de charge](benchmarks/load/README.md), [résultats mesurés](docs/phase9-validation.md), [résilience](docs/resilience-testing.md) et [contrôles IAM](docs/hardening-checklist.md). La campagne locale a comparé un et deux utilisateurs sur Qwen3 1.7B. Le palier à quatre a été suspendu par le contrôle mémoire.
+## Démarrage
 
-Phase 8 — supervision locale de LiteLLM, du serveur MCP et du PC. Prometheus évalue six règles et Grafana affiche trois tableaux de bord. Consulter le [guide Windows](docs/monitoring-installation.md), les [métriques](docs/monitoring-metrics.md), les [alertes](docs/alerting-runbook.md) et le [rapport de validation](docs/phase8-validation.md).
-
-Après installation et démarrage de PostgreSQL, Ollama et LiteLLM, utiliser PowerShell 7 depuis la racine du projet.
+Suivre le [guide d’installation](docs/installation-guide.md) pour préparer Python 3.12.10, les modèles, la base et la supervision. Dans PowerShell 7.4 ou plus récent, depuis la racine du projet, lancer les commandes dans cet ordre. Le démarrage et le contrôle de base ne chargent aucun modèle.
 
 ```powershell
-.\scripts\Start-Monitoring.ps1
-.\scripts\Test-Monitoring.ps1
-.\scripts\Stop-Monitoring.ps1
+.\scripts\Start-Stack.ps1
+.\scripts\Test-Stack.ps1
+.\scripts\Stop-Stack.ps1
 ```
 
-Phase 7 — serveur MCP local en lecture seule pour OpenCode et Claude Code. Le [guide d’installation](docs/mcp-installation.md) décrit les essais, le [rapport](docs/phase7-validation.md) détaille les mesures et le [guide GitHub](docs/mcp-github-integration.md) décrit les accès et leur révocation.
+Ajouter `-Light` au démarrage pour omettre la supervision. Le [guide d’utilisation](docs/user-guide.md) présente les tests d’inférence, d’agents, de quotas et de lecture GitHub. Les essais réels demandent un lancement explicite.
 
-Phase 6 — [banc d’essai](benchmarks/agents/README.md), [résultats](docs/phase6-validation.md), [méthode](docs/agents-benchmark-methodology.md) et [protocole GPU](docs/gpu-qualification-plan.md) à exécuter sur la machine 5.
+## Résultats
 
-Les commandes historiques ci-dessous utilisent les profils permanents. Le [guide de diagnostic](docs/agents/troubleshooting.md) conserve les essais de phase 5 bis.
+| Campagne | Résultat observé |
+|---|---|
+| [Modèles](benchmarks/models/results/benchmark_report.md) | Qwen3 1.7B atteint 15,75 tokens/s en médiane sur Ollama. Le 4B atteint 5,44 tokens/s. |
+| [Agents](docs/phase6-validation.md) | Sur 24 tâches chacun, OpenCode réussit 13 essais et Claude Code 14. |
+| [Charge](docs/phase9-validation.md) | À chaud, 10,68 tokens/s pour un utilisateur et 11,75 tokens/s au total pour deux. |
+| [Recette](docs/final-validation.md) | Les deux agents ont exécuté un appel MCP et restitué la révision attendue. Les trois tableaux de bord ont été vérifiés. |
 
-Après démarrage des services, lancer un seul scénario à la fois. Les scripts chargent les clés virtuelles depuis DPAPI et utilisent un répertoire isolé par essai.
+Les essais de charge utilisent une tâche répétée et incluent l’attente dans la durée. Les chiffres du banc de modèles mesurent la génération du moteur. [Graphiques](benchmarks/load/results/comparison.png) · [CSV](benchmarks/load/results/results.csv) · [JSON](benchmarks/load/results/results.json)
+
+## Documentation
+
+- [Architecture et ports](docs/architecture.md) · [Présentation du projet](docs/project-summary.md) · [Matrice de traçabilité](docs/requirements-traceability.md)
+- [Installation](docs/installation-guide.md) · [Utilisation](docs/user-guide.md) · [Exploitation](docs/operations-runbook.md)
+- [IAM](docs/iam-and-virtual-keys.md) · [MCP](docs/mcp-architecture.md) · [Sécurité](security/SECURITY.md) · [Contrôles](docs/hardening-checklist.md)
+- [Supervision](docs/observability-architecture.md) · [Métriques](docs/monitoring-metrics.md) · [Alertes](docs/alerting-runbook.md) · [Résilience](docs/resilience-testing.md)
+- [Méthode de charge](docs/load-testing-methodology.md) · [Qualification GPU](docs/gpu-qualification-plan.md) · [Feuille de route](docs/roadmap.md)
+- [Historique](CHANGELOG.md) · [Notes de version](docs/release-notes-v1.0.0.md) · [Règles de contribution](AGENTS.md)
+
+## Vérification
 
 ```powershell
-.\scripts\Start-OpenCode.ps1 generation
-.\scripts\Start-ClaudeCode.ps1 generation
+uv pip check --python .venv312\Scripts\python.exe
+.venv312\Scripts\python.exe -m unittest discover -s tests
 ```
 
-Le rapport décrit les essais réussis et les limites. [Validation](docs/phase5-validation.md) · [OpenCode](docs/agents/opencode.md) · [Claude Code](docs/agents/claude-code.md) · [Outils](docs/agents/tool-calling.md)
+Le [workflow Lab CI](.github/workflows/ci.yml) exécute les tests portables sur Ubuntu et la suite Windows sur des runners GitHub hébergés. Il vérifie les configurations, les règles Prometheus, la syntaxe PowerShell, les secrets et les dépendances. Les rapports restent disponibles sept jours. La préparation d’une archive de revue est facultative et ne publie aucune release.
 
-Depuis la racine du projet, utiliser PowerShell 7 avec Ollama déjà actif sur `127.0.0.1:11434`. Pour recréer l’environnement dédié, utiliser Python 3.10 x64 et uv.
+## Répertoires
 
-```powershell
-uv venv --no-python-downloads --python "C:\Program Files\Python310\python.exe" .venv
-uv pip install --python .venv\Scripts\python.exe --only-binary :all: -r config/requirements-litellm.txt
-uv pip check --python .venv\Scripts\python.exe
-```
+- `scripts/` · Démarrage, arrêt, contrôle et exercices locaux.
+- `config/` · Versions verrouillées, passerelle et profils agents.
+- `benchmarks/` · Scénarios, mesures historiques et graphiques.
+- `mcp_servers/` · Outils locaux et lectures GitHub autorisées.
+- `monitoring/` · Exporteur, règles, provisioning et tableaux de bord.
+- `tests/` · Tests automatisés et données fictives.
+- `docs/`, `security/` et `.github/` · Documentation, politique de sécurité et CI.
 
-Pour une première installation, suivre le [guide PostgreSQL](docs/postgresql-integration.md). Pour un cluster existant arrêté, démarrer PostgreSQL avant LiteLLM. Le contrôle simple teste la base, la santé et les alias. L’option `--full` vérifie aussi l’authentification, la conversation et le streaming. L’option `--measure` ajoute une comparaison de latence.
-
-```powershell
-.venv\Scripts\python.exe scripts/postgresql.py start
-.\scripts\Start-LiteLLM.ps1
-.\scripts\Test-LiteLLM.ps1 --full
-.venv\Scripts\python.exe scripts/postgresql.py usage
-.venv\Scripts\python.exe -m unittest discover -s tests -v
-.\scripts\Stop-LiteLLM.ps1
-.venv\Scripts\python.exe scripts/postgresql.py stop
-```
-
-Consulter le [rapport de phase 4](docs/phase4-validation.md), le [guide IAM](docs/iam-and-virtual-keys.md) et la [politique de sécurité](security/SECURITY.md) avant de connecter un client.
-
-L’[inventaire initial](docs/hardware-inventory.md) décrit le poste avant les installations.
-
-## Architecture cible
-
-Les agents de programmation appellent une passerelle LiteLLM. LiteLLM route vers Ollama pour les modèles locaux compatibles avec les ressources disponibles, ou vers vLLM dans un scénario futur disposant de ressources GPU adaptées. Les services PostgreSQL, MCP, Prometheus et Grafana restent sur le réseau local de la plateforme.
-
-```text
-Agents IA / harness
-        |
-        v
-     LiteLLM
-      /   \
-     v     v
-  Ollama  vLLM (optionnel)
-      \   /
-       v
-    LLM local
-
-PostgreSQL <---- LiteLLM / agents / benchmarks
-MCP servers <--- agents, accès local contrôlé
-LiteLLM et MCP -> exporteur local <- Prometheus <- Grafana
-```
-
-Les détails sont dans [`docs/architecture.md`](docs/architecture.md).
-
-## Arborescence
-
-```text
-infra/                  Infrastructure et futurs Docker Compose
-config/                 Configurations modèles, gateway et agents
-benchmarks/models/      Benchmarks des LLM
-benchmarks/agents/      Benchmarks des harness
-benchmarks/load/        Charge asynchrone, scénarios, mesures et graphiques
-mcp_servers/            Serveur MCP en lecture seule
-monitoring/             Exporteur, règles Prometheus et dashboards Grafana
-security/               Hardening et politique de sécurité
-scripts/                Automatisation
-tests/                  Tests automatisés
-docs/                   Architecture, inventaire et roadmap
-.github/workflows/      Futures pipelines CI/CD
-```
-
-## Règles essentielles
-
-- aucun secret, jeton ou mot de passe dans Git ;
-- aucun service exposé publiquement par défaut ; les bindings locaux utilisent `127.0.0.1` ;
-- toutes les modifications restent limitées à ce dossier projet ;
-- confirmation explicite requise avant une action sensible, destructive, distante ou coûteuse ;
-- aucun résultat de benchmark ne doit être inventé ; les conditions d’exécution doivent être enregistrées ;
-- les modèles volumineux et les conteneurs ne sont pas téléchargés ou démarrés automatiquement.
-
-Voir [`AGENTS.md`](AGENTS.md) et [`security/SECURITY.md`](security/SECURITY.md).
-
-## Résultats des benchmarks
-
-Le [banc des modèles](benchmarks/models/) mesure séparément le préchauffage, le TTFT, la latence, les compteurs de tokens, les débits natifs Ollama, la mémoire et la VRAM disponibles, sans exécuter le code généré.
-
-Les résultats de la campagne validée sont dans `benchmarks/models/results/benchmark_results.csv`, `benchmarks/models/results/benchmark_report.md` et `benchmarks/models/results/benchmark_metadata.json`.
-
-La [feuille de route](docs/roadmap.md) suit les validations par phase.
+Les secrets DPAPI, journaux de session, caches et environnements Python restent hors Git. Les services écoutent uniquement sur la boucle locale.

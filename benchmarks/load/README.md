@@ -8,7 +8,7 @@ Utiliser l’environnement du projet et démarrer les services selon le [guide d
 
 ```powershell
 .\scripts\Test-Monitoring.ps1
-.venv\Scripts\python.exe benchmarks\load\load_runner.py --users 1 2 4 --duration 45 --timeout 30 --requests 5
+.venv312\Scripts\python.exe benchmarks\load\load_runner.py --users 1 2 4 --duration 45 --timeout 30 --requests 5
 ```
 
 Les valeurs par défaut figurent dans [scenarios.json](scenarios.json). Les paliers Windows sont des préfixes de la suite 1, 2, 4. Le client lance une requête de préchauffage séparée puis au maximum une requête simultanée par utilisateur. Chaque palier admet de nouveaux appels pendant la durée configurée, dans la limite du nombre demandé. Les appels déjà engagés peuvent finir après cette fenêtre, dans leur délai individuel.
@@ -21,7 +21,7 @@ Chaque exécution crée un dossier horodaté sous `.gateway`. Les agrégats sont
 
 ```powershell
 python benchmarks\load\plot_results.py benchmarks\load\results\results.json
-.venv\Scripts\python.exe -m unittest discover -s tests -p test_load_runner.py
+.venv312\Scripts\python.exe -m unittest discover -s tests -p test_load_runner.py
 ```
 
 Remplacer le chemin JSON par celui de la campagne à visualiser. Pour les quotas volontaires, utiliser la [procédure IAM](../../docs/hardening-checklist.md) séparément. Le mode compatible vLLM est décrit dans le [protocole machine 5](../../docs/gpu-qualification-plan.md).

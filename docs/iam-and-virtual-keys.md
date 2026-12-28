@@ -14,12 +14,12 @@ Le 4B a un quota inférieur pour limiter la pression mémoire. Ces quotas par cl
 Les clés existent déjà sur le poste. Utiliser `create` seulement pour un profil absent. Les commandes suivantes illustrent des opérations distinctes.
 
 ```powershell
-.venv\Scripts\python.exe scripts/iam.py create opencode
-.venv\Scripts\python.exe scripts/iam.py create claude-code
-.venv\Scripts\python.exe scripts/iam.py rotate opencode
-.venv\Scripts\python.exe scripts/iam.py revoke claude-code
-.venv\Scripts\python.exe scripts/postgresql.py usage
-.venv\Scripts\python.exe scripts/iam.py validate
+.venv312\Scripts\python.exe scripts/iam.py create opencode
+.venv312\Scripts\python.exe scripts/iam.py create claude-code
+.venv312\Scripts\python.exe scripts/iam.py rotate opencode
+.venv312\Scripts\python.exe scripts/iam.py revoke claude-code
+.venv312\Scripts\python.exe scripts/postgresql.py usage
+.venv312\Scripts\python.exe scripts/iam.py validate
 ```
 
 Le filtre exige la clé maître pour les routes POST `/key/generate` et `/key/delete`. La rotation native `/key/regenerate` a renvoyé 500. Le code de LiteLLM 1.115.0 réserve cette fonction aux licences Enterprise. Le script crée une nouvelle clé avec les mêmes limites, conserve une copie DPAPI de l’ancienne, remplace le fichier actif, révoque l’ancienne et vérifie les deux statuts. Le suffixe d’alias distingue les générations dans les compteurs.

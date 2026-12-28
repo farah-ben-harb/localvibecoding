@@ -2,6 +2,38 @@
 
 ## Déploiement actuel
 
+### Composants sous Windows
+
+```mermaid
+flowchart LR
+    OC[OpenCode] -->|Chat Completions| L[LiteLLM]
+    CC[Claude Code] -->|Messages| L
+    L -->|HTTP 11434| O[Ollama]
+    O --> Q[Qwen3 local]
+    L -->|Prisma 5432| P[(PostgreSQL)]
+    OC -->|stdio| M[MCP]
+    CC -->|stdio| M
+    M --> D[Documents approuvés]
+    M -.->|HTTPS 443| GH[GitHub REST]
+    L -->|Compteurs filtrés| E[Exporteur]
+    M -->|Événements| E
+    PR[Prometheus] -->|Collecte| E
+    G[Grafana] -->|PromQL| PR
+```
+
+Les services écoutent sur `127.0.0.1`. Les clients ouvrent des processus MCP par session. Les accès GitHub sont facultatifs et limités aux métadonnées publiques autorisées. Les runners GitHub Actions exécutent des tests avec des données fictives, indépendamment du poste.
+
+| Port | Composant | Protocole et accès |
+|---|---|---|
+| 11434 | Ollama | HTTP local, modèle chargé à la demande |
+| 4000 | LiteLLM | HTTP et SSE, clé virtuelle pour l’inférence |
+| 5432 | PostgreSQL | Protocole PostgreSQL, SCRAM-SHA-256 |
+| 9108 | Exporteur | HTTP, compteurs techniques sans clé |
+| 9090 | Prometheus | HTTP, requêtes PromQL et alertes |
+| 3000 | Grafana | HTTP, authentification obligatoire |
+| 10000 observé | Plugin Prometheus de Grafana | Communication interne sur la boucle locale |
+| Aucun port entrant | MCP | JSON-RPC sur stdio, HTTPS sortant facultatif |
+
 Le client de vérification contacte LiteLLM 1.115.0 via Uvicorn sur `http://127.0.0.1:4000/v1`. Le proxy appelle `http://127.0.0.1:11434/api/chat` via le fournisseur `ollama_chat`. Ollama charge les modèles locaux à la demande.
 
 | Alias | Modèle Ollama | Rôle |
@@ -11,7 +43,32 @@ Le client de vérification contacte LiteLLM 1.115.0 via Uvicorn sur `http://127.
 
 La configuration YAML gère les routes. LiteLLM lit `DATABASE_URL` au démarrage et utilise Prisma pour accéder à PostgreSQL 17.12 sur `127.0.0.1:5432`. La base `litellm` conserve les identités, les restrictions et les compteurs d’usage. Le compte `litellm_app` possède cette seule base. Le serveur charge ses secrets depuis DPAPI.
 
-Les futurs profils OpenCode et Claude Code disposent chacun d’une clé virtuelle et d’un seul alias autorisé. Le filtre réserve les routes de création et de révocation à la clé maître. La [procédure IAM](iam-and-virtual-keys.md) décrit les limites et la rotation.
+Les profils OpenCode et Claude Code disposent chacun d’une clé virtuelle et d’un seul alias autorisé. Le filtre réserve les routes de création et de révocation à la clé maître. La [procédure IAM](iam-and-virtual-keys.md) décrit les limites et la rotation.
+
+### Séquence d’inférence
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant G as LiteLLM
+    participant P as PostgreSQL
+    participant O as Ollama
+    participant E as Exporteur
+    C->>G: Requête avec clé virtuelle
+    G->>G: Filtrer la route, le modèle et les options
+    G->>P: Lire les droits si nécessaires
+    alt Requête refusée
+        G-->>C: HTTP 401, 403 ou 429
+    else Requête admise
+        G->>O: Chat local
+        O-->>G: Fragments et usage
+        G-->>C: Flux SSE
+        G->>P: Comptabiliser l’usage
+    end
+    G->>E: Métadonnées locales et compteurs filtrés
+```
+
+Le [diagramme MCP](mcp-architecture.md#séquence) décrit les appels d’outils. La [séquence de démarrage](operations-runbook.md) couvre les contrôles de disponibilité.
 
 ## Clients de phase 5
 
@@ -39,7 +96,9 @@ L’exporteur Python sur `127.0.0.1:9108` agrège les événements techniques de
 
 Le [générateur](../benchmarks/load/load_runner.py) crée une tâche asynchrone par identité virtuelle et envoie les requêtes à LiteLLM en streaming. Les sondes du poste complètent les métriques Prometheus. Les [tests IAM](hardening-checklist.md) utilisent des clés distinctes. Les [exercices de résilience](resilience-testing.md) utilisent une instance Ollama temporaire sur 11435 et un cluster PostgreSQL indépendant sur 55432 pour l’essai de restauration. Ces deux ports sont réservés aux exercices.
 
-## Architecture cible
+## Architecture cible sur serveur GPU
+
+Le [guide de transfert](gpu-deployment-guide.md) propose vLLM sous Ubuntu, avec une ou deux cartes selon le modèle. La qualification du serveur et les objectifs à 30 utilisateurs restent à confirmer.
 
 ## Vue logique
 
@@ -52,7 +111,6 @@ flowchart LR
     V --> M
     A --> X[MCP servers]
     G --> P[(PostgreSQL)]
-    A --> P
     G --> E[Exporteur local]
     X --> E
     PR[Prometheus] --> E

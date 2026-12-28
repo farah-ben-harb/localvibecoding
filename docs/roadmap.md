@@ -75,10 +75,12 @@
 - [x] Mesurer la reprise des services et restaurer une copie PostgreSQL isolée.
 - [x] Publier les [mesures](phase9-validation.md) et préparer le [protocole GPU](gpu-qualification-plan.md).
 - [ ] Reprendre le palier à quatre si les ressources le permettent.
-- [ ] Attendre la validation avant fusion et avant la phase 10.
+- [x] Intégrer la PR #14 après validation dans `7a5ac6f`.
 
 ## Phase 10 — CI et exploitation
 
-- Ajouter les tests automatisés, scans de secrets et contrôles de configuration.
-- Documenter sauvegarde, rétention, mises à jour et réponse à incident.
-- [x] Dépôt GitHub créé après validation explicite. Visibilité publique constatée le 28 décembre 2026.
+- [x] Verrouiller le profil Windows Python 3.12 et vérifier la CI hébergée.
+- [x] Exécuter la [recette finale](final-validation.md) et compléter la [matrice de traçabilité](requirements-traceability.md).
+- [x] Préparer le [transfert GPU](gpu-deployment-guide.md) et les [notes de version](release-notes-v1.0.0.md).
+- [ ] Attendre la validation avant fusion, création du tag et publication de la version 1.0.0.
+- [ ] Qualifier le serveur GPU après autorisation.

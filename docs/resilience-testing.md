@@ -3,11 +3,11 @@
 Réserver le laboratoire à ces essais. Démarrer PostgreSQL, LiteLLM et la supervision selon le [guide](monitoring-installation.md). Contrôler les ports, les ressources et l’absence de clients actifs. Ne lancer qu’un exercice à la fois. Les commandes suivantes interrompent réellement des services locaux.
 
 ```powershell
-.venv\Scripts\python.exe scripts\resilience.py postgres
-.venv\Scripts\python.exe scripts\resilience.py gateway
-.venv\Scripts\python.exe scripts\resilience.py monitoring
+.venv312\Scripts\python.exe scripts\resilience.py postgres
+.venv312\Scripts\python.exe scripts\resilience.py gateway
+.venv312\Scripts\python.exe scripts\resilience.py monitoring
 ollama ps
-.venv\Scripts\python.exe scripts\resilience.py ollama
+.venv312\Scripts\python.exe scripts\resilience.py ollama
 ```
 
 ## PostgreSQL et Prisma
@@ -30,8 +30,8 @@ Arrêter LiteLLM et laisser PostgreSQL actif. Prévoir 3 Gio de RAM libre, 5 Gio
 
 ```powershell
 .\scripts\Stop-LiteLLM.ps1
-.venv\Scripts\python.exe scripts\restore_drill.py
-.venv\Scripts\python.exe scripts\postgresql.py check
+.venv312\Scripts\python.exe scripts\restore_drill.py
+.venv312\Scripts\python.exe scripts\postgresql.py check
 ```
 
 Le script prélève un instantané cohérent en lecture seule de la base `litellm` sur 5432. Il crée un cluster éphémère sous le répertoire protégé du laboratoire, avec mot de passe aléatoire, SCRAM et écoute locale sur 55432. Il contrôle l’identité de la cible et l’absence de tables dans la base `recovery`. La restauration est atomique, sans reprise des propriétaires ou privilèges. Le script compare le nombre de lignes de chaque table avec la source, contrôle à nouveau celle-ci, arrête le cluster temporaire et nettoie ses propres fichiers.
