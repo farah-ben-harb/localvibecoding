@@ -27,6 +27,10 @@ Les deux clients utilisent temporairement `local-qwen-1.7b` via leurs routes hab
 
 Le [lanceur](../benchmarks/agents/benchmark_runner.py) crée une identité temporaire par tentative pour le même alias 1.7B. Les clients utilisent leurs protocoles respectifs et un serveur MCP local par scénario. Le [vérificateur](../benchmarks/agents/evaluator.py) relit les fichiers et les traces. Les métriques du proxy, les compteurs PostgreSQL et les mesures de la machine alimentent les exports du [banc](../benchmarks/agents/README.md). Les profils et les contenus restent dans `.gateway/phase6/`.
 
+### Serveur MCP de phase 7
+
+Le serveur Python utilise stdio pour les sept outils en lecture seule. Les agents exposent un outil par session. Les lectures documentaires sont limitées aux fiches approuvées. Le seul accès externe prévu est une requête HTTPS du serveur MCP vers GitHub pour les métadonnées autorisées. L’inférence reste sur LiteLLM et Ollama en boucle locale. Voir le [diagramme de séquence](mcp-architecture.md#séquence) et les [contrôles](mcp-security.md).
+
 ## Architecture cible
 
 ## Vue logique
