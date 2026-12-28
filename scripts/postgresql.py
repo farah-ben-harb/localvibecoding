@@ -111,15 +111,24 @@ log_parameter_max_length_on_error = 0
         db.execute("REVOKE ALL ON SCHEMA public FROM PUBLIC")
 
 
-def migrate():
-    env = dict(os.environ, DATABASE_URL=database_url(), PRISMA_BINARY_CACHE_DIR=str(STATE / "prisma"),
+def prisma_environment():
+    return dict(os.environ, DATABASE_URL=database_url(), PRISMA_BINARY_CACHE_DIR=str(STATE / "prisma"),
                npm_config_cache=str(STATE / "npm"), PRISMA_HIDE_UPDATE_MESSAGE="1",
                PATH=str(Path(sys.executable).parent) + os.pathsep + os.environ["PATH"])
+
+
+def generate():
     schema = Path(sys.prefix) / "Lib/site-packages/litellm_proxy_extras/schema.prisma"
-    for args in (["-m", "prisma", "generate", "--schema", str(schema)],
-                 ["-m", "litellm.proxy.proxy_cli", "--skip_server_startup"]):
-        subprocess.run([sys.executable, *args], env=env, check=True, timeout=600,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    subprocess.run([sys.executable, "-m", "prisma", "generate", "--schema", str(schema)],
+                   env=prisma_environment(), check=True, timeout=600,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def migrate():
+    generate()
+    subprocess.run([sys.executable, "-m", "litellm.proxy.proxy_cli", "--skip_server_startup"],
+                   env=prisma_environment(), check=True, timeout=600,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     check()
 
 
@@ -171,7 +180,8 @@ def usage():
 
 
 if __name__ == "__main__":
-    actions = dict(init=init, start=start, stop=stop, migrate=migrate, check=check, backup=backup, usage=usage)
+    actions = dict(init=init, start=start, stop=stop, generate=generate, migrate=migrate,
+                   check=check, backup=backup, usage=usage)
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=[*actions, "restore"])
     parser.add_argument("archive", nargs="?")

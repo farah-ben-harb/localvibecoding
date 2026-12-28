@@ -1,0 +1,6 @@
+-r requirements-litellm.txt
+-r requirements-mcp.txt
+-r requirements-monitoring.txt
+dnspython==2.9.2
+filelock==4.3.0
+PyYAML==6.0.5
