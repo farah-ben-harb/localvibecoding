@@ -23,6 +23,10 @@ Le banc de test crée un espace de travail et un profil client distincts par sc�
 
 Les deux clients utilisent temporairement `local-qwen-1.7b` via leurs routes habituelles. Le serveur MCP de test communique par entrée et sortie standard dans le répertoire du scénario. Il permet uniquement les opérations déclarées sur `sample.py` et les assertions du banc. La passerelle mesure le premier fragment de réponse et la durée du flux. Le [diagnostic](agents/troubleshooting.md) décrit les limites de ces mesures.
 
+### Banc comparatif de phase 6
+
+Le [lanceur](../benchmarks/agents/benchmark_runner.py) crée une identité temporaire par tentative pour le même alias 1.7B. Les clients utilisent leurs protocoles respectifs et un serveur MCP local par scénario. Le [vérificateur](../benchmarks/agents/evaluator.py) relit les fichiers et les traces. Les métriques du proxy, les compteurs PostgreSQL et les mesures de la machine alimentent les exports du [banc](../benchmarks/agents/README.md). Les profils et les contenus restent dans `.gateway/phase6/`.
+
 ## Architecture cible
 
 ## Vue logique
