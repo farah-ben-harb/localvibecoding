@@ -1,0 +1,5 @@
+date,agent,case,repetition,thermal,model,context,success,first_pass,seconds,ttft,ttft_all,system_chars,http,requests,iterations,accounted,input,output,tool_calls,tool_ok,tool_denied,tool_errors,corrections,timeout,stop,exit,free,free_min,ram_peak,vram_peak,cpu_mean,cpu_peak,ports
+2026-12-28T09:55:59+00:00,opencode,mcp,1,cold,local-qwen-1.7b,4096,False,False,15.418,10.829,[10.829],[948],[200],1,1,1,516,14,0,0,0,0,0,False,,0,5173,3105,21206,669,54.1,100.0,"[""4000"", ""60628"", ""60629"", ""60630"", ""60635"", ""60636""]"
+2026-12-28T09:56:16+00:00,claude-code,mcp,1,warm,local-qwen-1.7b,4096,False,False,10.459,1.875,[1.875],[1178],[200],1,1,1,480,18,0,0,0,0,0,False,,0,3443,2670,21641,669,93.1,100.0,"[""4000""]"
+2026-12-28T09:56:43+00:00,claude-code,mcp,2,cold,local-qwen-1.7b,4096,False,False,15.095,9.594,[9.594],[1178],[200],1,1,1,479,18,0,0,0,0,0,False,,0,4612,3098,21213,667,84.7,100.0,"[""4000""]"
+2026-12-28T09:57:08+00:00,opencode,mcp,2,warm,local-qwen-1.7b,4096,False,False,6.956,1.453,[1.453],[948],[200],1,1,1,501,14,0,0,0,0,0,False,,0,3140,3086,21225,667,79.7,99.1,"[""4000"", ""53246"", ""53247"", ""53248"", ""53254"", ""53255""]"
