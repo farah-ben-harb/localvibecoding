@@ -107,7 +107,7 @@ def prepare(body, path, aliases):
     return data
 
 
-def measurement(path, data, status, target):
+def measurement(path, data, status, target, **metrics):
     system = data.get("system", "")
     if path == CHAT and data:
         system = []
@@ -118,6 +118,23 @@ def measurement(path, data, status, target):
     row = {"time": time(), "route": path, "model": data.get("model"), "status": status,
            "system_chars": len(system) if isinstance(system, str) else sum(
                len(b if isinstance(b, str) else b.get("text", "")) for b in system),
-           "tools": len(data.get("tools", []))}
+           "tools": len(data.get("tools", [])), **metrics}
     with Path(target).open("a", encoding="utf-8") as file:
         file.write(json.dumps(row) + "\n")
+
+
+def visible_event(line):
+    """Un événement d’en-tête ou de métadonnées ne représente pas un token."""
+    if not line.startswith(b"data:") or line[5:].strip() == b"[DONE]":
+        return False
+    try:
+        event = json.loads(line[5:])
+        if event.get("type") == "content_block_delta":
+            return bool(event["delta"].get("text") or event["delta"].get("partial_json"))
+        for choice in event.get("choices", []):
+            delta = choice.get("delta") or {}
+            if delta.get("content") or delta.get("tool_calls"):
+                return True
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return False
+    return False

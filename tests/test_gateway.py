@@ -3,11 +3,17 @@ import unittest
 from unittest.mock import patch
 
 from scripts.gateway import ALIASES
-from scripts.agent_protocol import CHAT, MESSAGES, prepare
+from scripts.agent_protocol import CHAT, MESSAGES, prepare, visible_event
 from scripts.check_gateway import TEST, parse_stream, verify
 
 
 class GatewayTests(unittest.TestCase):
+    def test_stream_first_visible_event(self):
+        self.assertFalse(visible_event(b'data: {"type":"message_start"}'))
+        self.assertFalse(visible_event(b'data: {"choices":[{"delta":{"role":"assistant"}}]}'))
+        self.assertTrue(visible_event(b'data: {"choices":[{"delta":{"tool_calls":[{}]}}]}'))
+        self.assertTrue(visible_event(b'data: {"type":"content_block_delta","delta":{"text":"OK"}}'))
+
     def test_only_local_text(self):
         self.assertEqual(prepare(json.dumps(TEST), CHAT, ALIASES)["model"], TEST["model"])
         for field in ({"model": "other"}, {"api_base": "http://example.org"},

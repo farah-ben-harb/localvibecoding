@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import secrets
 import sys
+import time
 import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -49,9 +50,9 @@ async def local_only(scope, receive, send):
     if route == ("GET", "/v1/models"):
         return await app(scope, receive, send)
     if __package__:
-        from .agent_protocol import CHAT, MESSAGES, prepare, measurement
+        from .agent_protocol import CHAT, MESSAGES, prepare, measurement, visible_event
     else:
-        from agent_protocol import CHAT, MESSAGES, prepare, measurement
+        from agent_protocol import CHAT, MESSAGES, prepare, measurement, visible_event
     if route[0] != "POST" or route[1] not in (CHAT, MESSAGES):
         return await Response(status_code=404)(scope, receive, send)
     from starlette.requests import Request
@@ -71,11 +72,25 @@ async def local_only(scope, receive, send):
     except (ValueError, TypeError, KeyError, AttributeError):
         measurement(route[1], {}, 400, STATE / "agent-metrics.jsonl")
         return await Response(status_code=400)(scope, receive, send)
+    started = time.monotonic()
+    status, ttft, buffer = None, None, b""
+
     async def record(message):
+        nonlocal status, ttft, buffer
         if message["type"] == "http.response.start":
-            measurement(route[1], data, message["status"], STATE / "agent-metrics.jsonl")
+            status = message["status"]
+        if message["type"] == "http.response.body" and data.get("stream") and ttft is None:
+            lines = (buffer + message.get("body", b"")).split(b"\n")
+            buffer = lines.pop()
+            if any(visible_event(line) for line in lines):
+                ttft = round(time.monotonic() - started, 3)
+                buffer = b""
         await send(message)
-    return await app(scope, replay(body, receive), record)
+    try:
+        return await app(scope, replay(body, receive), record)
+    finally:
+        measurement(route[1], data, status, STATE / "agent-metrics.jsonl",
+                    ttft=ttft, seconds=round(time.monotonic() - started, 3))
 
 
 def replay(body, receive):
