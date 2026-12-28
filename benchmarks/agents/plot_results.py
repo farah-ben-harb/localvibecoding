@@ -46,15 +46,18 @@ def chart(rows, target):
     data = groups(rows)
     if not rows or any(r["thermal"] != "warm" for r in rows):
         raise ValueError("Utiliser les essais à chaud de la campagne")
-    fig, axes = plt.subplots(3, 2, figsize=(13, 12), layout="constrained")
-    fig.suptitle("Qwen3 1.7B · LiteLLM | Essais à chaud sur Windows", fontsize=18, weight="bold")
+    fig, axes = plt.subplots(3, 2, figsize=(13, 12))
+    fig.subplots_adjust(left=0.135, right=0.97, top=0.875, bottom=0.05, hspace=0.38, wspace=0.46)
+    fig.suptitle("Qwen3 1.7B · LiteLLM | Essais à chaud sur Windows", fontsize=18, weight="bold", y=0.98)
     fig.legend([plt.Rectangle((0, 0), 1, 1, color=color) for color in COLORS],
                [f"{label} (n = {len(group)})" for label, group in zip(LABELS.values(), data)],
-               loc="outside upper center", ncol=2, frameon=False, fontsize=11)
+               loc="upper center", bbox_to_anchor=(0.5, 0.944), ncol=2, frameon=False, fontsize=11)
     cases = [k for k in TASKS if any(r["case"] == k for r in rows)]
     totals = [[sum(r["success"] for r in group if r["case"] == k) for k in cases] for group in data]
     panel(axes[0, 0], data, "Qualité · réussites par tâche", [TASKS[k] for k in cases], totals,
           lambda x, group, j: f"{x}/{sum(r['case'] == cases[j] for r in group)}")
+    axes[0, 0].xaxis.set_major_locator(MaxNLocator(4, integer=True))
+    axes[0, 0].set_xlim(0, max(1, max(max(g) for g in totals)) + 0.6)
     for ax, title, keys, names in [
             (axes[0, 1], "Latence médiane · secondes", ["seconds", "ttft"], ["Durée totale", "Premier fragment"]),
             (axes[1, 0], "Tokens médians par essai", ["input", "output"], ["Entrée", "Sortie"]),
@@ -65,7 +68,7 @@ def chart(rows, target):
     totals = [[sum(measures(group, key)) for key in ("tool_ok", "tool_errors", "tool_denied")] for group in data]
     panel(axes[1, 1], data, "Appels d’outils · totaux", ["Réussis", "En erreur", "Refus légitimes"], totals,
           lambda x, group, j: str(x))
-    fig.savefig(target, dpi=160)
+    fig.savefig(target, dpi=160, bbox_inches="tight", pad_inches=0.2)
     plt.close(fig)
 
 
