@@ -49,6 +49,11 @@ async def local_only(scope, receive, send):
         return await app(scope, receive, send)
     if route == ("GET", "/v1/models"):
         return await app(scope, receive, send)
+    if route == ("GET", "/metrics"):
+        if (scope.get("client") or ("",))[0] != HOST or scope.get("query_string"):
+            return await Response(status_code=403)(scope, receive, send)
+        # La route native reste soumise au middleware d’authentification LiteLLM.
+        return await app(dict(scope, path="/metrics/", raw_path=b"/metrics/"), receive, send)
     if __package__:
         from .agent_protocol import CHAT, MESSAGES, prepare, measurement, visible_event
     else:
@@ -135,11 +140,19 @@ def serve():
     sys.stdout = sys.stderr = open(os.devnull, "w", encoding="utf-8")
     import uvicorn
     from litellm.proxy.proxy_server import app
+    from metric_snapshot import Publisher
 
     stop = STATE / ("stop-" + uuid.uuid4().hex)
+    publisher = Publisher(STATE)
 
     class LocalServer(uvicorn.Server):
         async def on_tick(self, counter):
+            if counter % 50 == 0:
+                try:
+                    await asyncio.to_thread(publisher.update)
+                except OSError:
+                    # Une panne de l’export ne doit pas interrompre l’inférence.
+                    pass
             return stop.exists() or await super().on_tick(counter)
 
     server = LocalServer(uvicorn.Config(
@@ -152,6 +165,7 @@ def serve():
         server.run()
     finally:
         stop.unlink(missing_ok=True)
+        publisher.path.unlink(missing_ok=True)
         marker.unlink(missing_ok=True)
 
 
