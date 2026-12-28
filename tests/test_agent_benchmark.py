@@ -7,6 +7,7 @@ from pathlib import Path
 from benchmarks.agents.benchmark_runner import counts, export, schedule
 from benchmarks.agents.evaluator import TASKS, verdict
 from benchmarks.agents.fixture import handle
+from benchmarks.agents.summarize import summarize
 from scripts.vault import STATE
 
 
@@ -91,3 +92,17 @@ class AgentBenchmarkTests(unittest.TestCase):
             row = next(csv.DictReader(file))
             self.assertEqual(json.loads(row["http"]), [200])
             self.assertEqual(row["input"], "")
+
+    def test_summary_separates_conditions_and_missing_values(self):
+        row = dict.fromkeys(("seconds", "ttft", "input", "output", "requests", "iterations",
+                             "accounted", "tool_calls", "tool_ok", "tool_denied", "tool_errors",
+                             "corrections", "timeout", "ram_peak", "vram_peak", "cpu_mean", "cpu_peak"), 0)
+        row.update(agent="opencode", case="read", thermal="warm", repetition=1, success=False,
+                   first_pass=False, http=[429], ttft=None)
+        rows = [row, dict(row, thermal="cold", ttft=11),
+                dict(row, repetition=2, success=True, first_pass=True, http=[200], ttft=2)]
+        result = summarize(rows)["opencode"]["warm"]["all"]
+        self.assertEqual(result["medians"]["ttft"], {"n": 1, "median": 2})
+        self.assertEqual(result["first_attempt"], {"n": 1, "success": 0})
+        self.assertEqual(result["totals"]["success"], 1)
+        self.assertEqual(result["http_errors"], 1)
