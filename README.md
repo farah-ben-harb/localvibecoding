@@ -1,4 +1,4 @@
-# localvibecoding-lab
+# localvibecoding
 
 Plateforme locale et sécurisée pour expérimenter plusieurs agents IA de programmation avec des LLM open-weight, une passerelle API, des serveurs MCP, du monitoring et des benchmarks reproductibles.
 
