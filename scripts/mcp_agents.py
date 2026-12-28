@@ -48,8 +48,8 @@ def events(file, start, end):
             if start <= event["time"] <= end]
 
 
-def run(profile, alias, tool, baseline, expected_files=None):
-    work = STATE / "phase7" / uuid.uuid4().hex / "workspace"
+def run(profile, alias, tool, baseline, expected_files=None, campaign="phase7"):
+    work = STATE / campaign / uuid.uuid4().hex / "workspace"
     work.mkdir(parents=True)
     command = [sys.executable, "-I", "-B", str(ROOT / "mcp_servers/server.py"), "--tool", tool]
     prompt = PROMPTS[tool]
@@ -95,10 +95,11 @@ def run(profile, alias, tool, baseline, expected_files=None):
         row["client_error"] = next((name for name in ("TimeoutError", "RuntimeError", "KeyError", "JSONDecodeError")
                                     if name.encode() in result.stderr), "client_failure")
     print(json.dumps(row), flush=True)
-    with (STATE / "phase7-results.jsonl").open("a", encoding="utf-8") as file:
+    with (STATE / (campaign + "-results.jsonl")).open("a", encoding="utf-8") as file:
         file.write(json.dumps(row) + "\n")
     if monitor.critical or result.stop or result.returncode:
         raise RuntimeError("Campagne interrompue")
+    return row
 
 
 def main():
@@ -106,8 +107,11 @@ def main():
     parser.add_argument("agent", choices=["opencode", "claude-code"])
     parser.add_argument("tool", choices=tuple(server.TOOLS))
     parser.add_argument("--baseline", action="store_true")
+    parser.add_argument("--acceptance", action="store_true")
     parser.add_argument("--expected-files", type=int, help="Nombre de fichiers vérifié indépendamment pour la PR 8")
     options = parser.parse_args()
+    if options.acceptance and (options.tool != SUMMARY or options.baseline):
+        parser.error("La recette utilise le résumé du projet")
     if options.expected_files is not None and (options.tool != "get_pull_request_details" or options.expected_files < 0):
         parser.error("Référence de PR invalide")
     if ctypes.windll.shell32.IsUserAnAdmin():
@@ -115,8 +119,11 @@ def main():
     with exclusive_run():
         if memory() < 2048:
             raise MemoryError
-        with temporary_key(options.agent, "phase7") as alias:
-            run(options.agent, alias, options.tool, options.baseline, options.expected_files)
+        campaign = "phase10" if options.acceptance else "phase7"
+        with temporary_key(options.agent, campaign) as alias:
+            row = run(options.agent, alias, options.tool, options.baseline, options.expected_files, campaign)
+            if options.acceptance and (not row["integrated"] or row["ok"] < 1 or 200 not in row["http"]):
+                raise RuntimeError("Résultat MCP non confirmé")
 
 
 if __name__ == "__main__":

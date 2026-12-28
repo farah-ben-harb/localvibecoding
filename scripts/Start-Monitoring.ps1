@@ -1,6 +1,4 @@
-$ErrorActionPreference = 'Stop'
-$root = Split-Path $PSScriptRoot -Parent
-$python = Join-Path $root '.venv\Scripts\python.exe'
+. "$PSScriptRoot\Stack.Common.ps1"
 $runner = Join-Path $root 'monitoring\runner.py'
 if (Test-Path (Join-Path $root '.gateway\monitoring.json')) { throw 'Supervision déjà déclarée.' }
 $process = Start-Process -FilePath $python -ArgumentList "-I -B `"$runner`"" -WorkingDirectory $root -WindowStyle Hidden -PassThru

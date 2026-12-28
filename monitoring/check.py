@@ -19,16 +19,16 @@ def require(condition, label):
 
 def prometheus():
     with httpx.Client(base_url="http://127.0.0.1:9090", trust_env=False, timeout=10) as client:
-        for _ in range(40):
+        for _ in range(65):
             targets = client.get("/api/v1/targets").raise_for_status().json()["data"]["activeTargets"]
-            if {t["labels"]["job"] for t in targets if t["health"] == "up"} == {"lab", "prometheus"}:
+            groups = client.get("/api/v1/rules").raise_for_status().json()["data"]["groups"]
+            rules = [r for g in groups for r in g["rules"]]
+            healthy = {t["labels"]["job"] for t in targets if t["health"] == "up"}
+            if healthy == {"lab", "prometheus"} and len(rules) == 6 and all(r["health"] == "ok" for r in rules):
                 break
             time.sleep(1)
         else:
-            raise RuntimeError("Cibles indisponibles")
-        groups = client.get("/api/v1/rules").raise_for_status().json()["data"]["groups"]
-        rules = [r for g in groups for r in g["rules"]]
-        require(len(rules) == 6 and all(r["health"] == "ok" for r in rules), "Règles")
+            raise RuntimeError("Cibles ou règles indisponibles")
         print("Cibles actives", len(targets), "Règles saines", len(rules))
         for rule in rules:
             if rule["state"] != "inactive":
