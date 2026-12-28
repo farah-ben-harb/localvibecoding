@@ -4,6 +4,8 @@ Plateforme locale et sécurisée pour expérimenter plusieurs agents IA de progr
 
 ## État du projet
 
+Phase 9 — [tests de charge](benchmarks/load/README.md), [résultats mesurés](docs/phase9-validation.md), [résilience](docs/resilience-testing.md) et [contrôles IAM](docs/hardening-checklist.md). La campagne locale a comparé un et deux utilisateurs sur Qwen3 1.7B. Le palier à quatre a été suspendu par le contrôle mémoire.
+
 Phase 8 — supervision locale de LiteLLM, du serveur MCP et du PC. Prometheus évalue six règles et Grafana affiche trois tableaux de bord. Consulter le [guide Windows](docs/monitoring-installation.md), les [métriques](docs/monitoring-metrics.md), les [alertes](docs/alerting-runbook.md) et le [rapport de validation](docs/phase8-validation.md).
 
 Après installation et démarrage de PostgreSQL, Ollama et LiteLLM, utiliser PowerShell 7 depuis la racine du projet.
@@ -83,6 +85,7 @@ infra/                  Infrastructure et futurs Docker Compose
 config/                 Configurations modèles, gateway et agents
 benchmarks/models/      Benchmarks des LLM
 benchmarks/agents/      Benchmarks des harness
+benchmarks/load/        Charge asynchrone, scénarios, mesures et graphiques
 mcp_servers/            Serveur MCP en lecture seule
 monitoring/             Exporteur, règles Prometheus et dashboards Grafana
 security/               Hardening et politique de sécurité

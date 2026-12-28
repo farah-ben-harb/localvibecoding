@@ -48,7 +48,7 @@ def connect(admin=False):
                            connect_timeout=5, autocommit=True)
 
 
-def initialize_cluster(password):
+def initialize_cluster(password, data=DATA, admin=ADMIN):
     import secrets
     import win32file
     import win32pipe
@@ -58,7 +58,7 @@ def initialize_cluster(password):
                                      win32pipe.PIPE_TYPE_BYTE | 8,
                                      1, 256, 256, 0, None)
     try:
-        with subprocess.Popen([str(BIN / "initdb.exe"), "-D", DATA, "-U", ADMIN,
+        with subprocess.Popen([str(BIN / "initdb.exe"), "-D", data, "-U", admin,
                                "--auth=scram-sha-256", "--pwfile=" + name, "--encoding=UTF8",
                                "--locale=C", "--data-checksums"], stdout=subprocess.DEVNULL,
                               stderr=subprocess.DEVNULL) as process:
