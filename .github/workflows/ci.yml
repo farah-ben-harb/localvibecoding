@@ -1,0 +1,124 @@
+name: Lab CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, 'feat/**', 'fix/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lab-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONUTF8: '1'
+  PIP_DISABLE_PIP_VERSION_CHECK: '1'
+
+jobs:
+  tests:
+    name: Tests (${{ matrix.suite }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            suite: portable
+            lock: .github/ci/requirements-portable.lock
+          - os: windows-2025
+            suite: windows
+            lock: config/requirements-windows.lock
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.10'
+      - name: Install locked dependencies and test reporter
+        run: |
+          python -m pip install --only-binary=:all: --require-hashes -r ${{ matrix.lock }} -r .github/ci/requirements-report.lock
+      - name: Check dependencies
+        run: python -m pip check
+      - name: Run unit tests with fixtures
+        run: python .github/ci/tests.py ${{ matrix.suite }} reports
+      - name: Parse PowerShell scripts
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./.github/ci/powershell.ps1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: junit-${{ matrix.suite }}
+          path: reports/*.xml
+          if-no-files-found: warn
+          retention-days: 7
+
+  quality:
+    name: Syntax, configuration and security
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.10'
+      - name: Install locked tools
+        run: |
+          python -m pip install --only-binary=:all: --require-hashes -r .github/ci/requirements-tools.lock
+      - name: Validate Python, YAML and JSON
+        run: |
+          python -m compileall -q scripts benchmarks mcp_servers monitoring tests .github/ci
+          python .github/ci/validate.py
+          ruff check --select E9,F scripts benchmarks mcp_servers monitoring tests .github/ci
+      - name: Verify and extract official binaries
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --proto '=https' --retry 3 -o gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz" | sha256sum -c
+          tar -xzf gitleaks.tar.gz gitleaks
+          curl -fsSL --proto '=https' --retry 3 -o actionlint.tar.gz https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  actionlint.tar.gz" | sha256sum -c
+          tar -xzf actionlint.tar.gz actionlint
+          curl -fsSL --proto '=https' --retry 3 -o prometheus.tar.gz https://github.com/prometheus/prometheus/releases/download/v3.17.0/prometheus-3.17.0.linux-amd64.tar.gz
+          echo "9a73a05033c76ccec9dba2285eabdd897d347186908fa79417356f915fdb9427  prometheus.tar.gz" | sha256sum -c
+          tar -xzf prometheus.tar.gz --strip-components=1 prometheus-3.17.0.linux-amd64/promtool
+      - name: Validate workflows and Prometheus rules
+        run: |
+          "$RUNNER_TEMP/actionlint" .github/workflows/*.yml
+          "$RUNNER_TEMP/promtool" check config monitoring/prometheus/prometheus.yml
+          "$RUNNER_TEMP/promtool" test rules monitoring/prometheus/alerts.test.yml
+      - name: Scan tracked files and branch history
+        run: |
+          mkdir -p "$RUNNER_TEMP/snapshot"
+          git archive HEAD | tar -xf - -C "$RUNNER_TEMP/snapshot"
+          "$RUNNER_TEMP/gitleaks" dir --no-banner --redact=100 "$RUNNER_TEMP/snapshot"
+          range="origin/main..HEAD"
+          if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
+            range="-1"
+          fi
+          "$RUNNER_TEMP/gitleaks" git --no-banner --redact=100 --log-opts="$range" .
+      - name: Bandit
+        run: bandit -q -r scripts benchmarks mcp_servers monitoring .github/ci -ll
+      - name: Audit locked dependencies
+        run: |
+          mkdir -p reports
+          for lock in config/requirements-windows.lock .github/ci/*.lock; do
+            pip-audit --disable-pip --require-hashes --progress-spinner off -r "$lock" -f json -o "reports/$(basename "$lock").json"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: dependency-audits
+          path: reports/*.json
+          if-no-files-found: warn
+          retention-days: 7

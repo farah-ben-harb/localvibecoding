@@ -1,7 +1,6 @@
 """Vues documentaires approuvées, indépendantes du répertoire de travail du client."""
 import hashlib
 import stat
-from pathlib import Path
 
 from pydantic import Field
 

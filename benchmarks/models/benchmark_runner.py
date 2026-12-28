@@ -132,7 +132,7 @@ def validate_response(case: PromptCase, response: str) -> tuple[bool, str]:
             "port": "11434" in text,
             "listen_state": ("Listen" in text or "listen" in text or "Success" in text or "success" in text),
             "localhost_scope": ("localhost" in text.lower() or "127.0.0.1" in text or "Get-NetTCPConnection" in text),
-            "no_public_bind": "0.0.0.0" not in text,
+            "no_public_bind": "0.0.0.0" not in text,  # nosec B104
         }
     else:
         return False, f"unknown_validator:{case.validator}"
