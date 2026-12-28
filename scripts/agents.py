@@ -69,7 +69,7 @@ def command(profile, work, env, prompt, *, key=None, model="local-qwen-4b"):
             "--model", model, "--max-turns", "2", "--", prompt]
 
 
-def execute(args, work, env, timeout=90):
+def execute(args, work, env, timeout=90, github_child=None):
     """Un Job Windows contient uniquement le client et ses descendants."""
     job = win32job.CreateJobObject(None, "")
     info = win32job.QueryInformationJobObject(job, win32job.JobObjectExtendedLimitInformation)
@@ -100,7 +100,12 @@ def execute(args, work, env, timeout=90):
                         for item in child.net_connections(kind="tcp"):
                             if item.raddr:
                                 host, port = item.raddr
-                                connections.add(port if host in ("127.0.0.1", "::1") else "externe")
+                                if host in ("127.0.0.1", "::1"):
+                                    connections.add(port)
+                                elif github_child and port == 443 and github_child(child, host):
+                                    connections.add("github:443")
+                                else:
+                                    connections.add("externe")
                     except psutil.NoSuchProcess:
                         continue
                 if "externe" in connections or 11434 in connections or 5432 in connections:

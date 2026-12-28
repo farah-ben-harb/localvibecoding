@@ -3,12 +3,15 @@ import argparse
 import asyncio
 import json
 import logging
+import os
 import sys
 import time
 from collections import deque
 from pathlib import Path
 
 if __name__ == "__main__":
+    for key in ("LAB_OPENCODE_KEY", "ANTHROPIC_AUTH_TOKEN", "GITHUB_TOKEN", "GH_TOKEN"):
+        os.environ.pop(key, None)
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from mcp import types

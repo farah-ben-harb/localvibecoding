@@ -20,6 +20,7 @@ async def check(options):
     args = ["-I", "-B", str(ROOT / "mcp_servers/server.py")]
     if options.private:
         args.append("--private")
+    STATE.mkdir(exist_ok=True)
     params = StdioServerParameters(command=sys.executable, args=args, cwd=STATE)
     tasks = [("get_project_summary", {}, False), ("read_project_documentation", {"path": "overview.md"}, False)] * 3
     tasks += [("read_project_documentation", {"path": "../overview.md"}, True),

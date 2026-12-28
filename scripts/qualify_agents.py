@@ -23,7 +23,7 @@ FIXED = "def double(x):\n    return x * 2\n"
 BROKEN = "def double(x):\n    return x + 2\n"
 
 
-def setup(profile, alias, case, work, *, task=None, server=None, steps=None):
+def setup(profile, alias, case, work, *, task=None, server=None, steps=None, mcp_command=None):
     env = environment(work)
     subprocess.run(["git", "init", "-q"], env=env, cwd=work, check=True, capture_output=True)
     tools = task["tools"] if task else SCOPES.get(case, [])
@@ -36,7 +36,7 @@ def setup(profile, alias, case, work, *, task=None, server=None, steps=None):
             prompt = prompt.replace(name, full)
     args = command(profile, work, env, prompt, key=read(alias), model=MODEL)
     server = server or CONFIG.parents[1] / "scripts/bis_tools.py"
-    tool_server = [sys.executable, "-I", "-S", str(server), case]
+    tool_server = mcp_command or [sys.executable, "-I", "-S", str(server), case]
     if profile == "opencode":
         config = json.loads((CONFIG / "opencode.json").read_text(encoding="utf-8"))
         config["agents"]["lab"]["system"] = "Use <tool_call> tags for tools. Reply briefly."
