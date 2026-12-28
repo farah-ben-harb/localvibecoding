@@ -62,3 +62,9 @@ Limiter les écoutes à la boucle locale. Réserver `GET /metrics` de LiteLLM au
 Grafana exige une authentification. Le superviseur charge le mot de passe et la clé de chiffrement depuis DPAPI dans le seul processus Grafana. Désactiver l’accès anonyme, les inscriptions, les mises à jour automatiques, la télémétrie, les tableaux publics et les instantanés externes. Préserver les ACL du répertoire d’installation et de `.gateway`.
 
 Les interfaces de Prometheus et de l’exporteur restent accessibles aux processus locaux. La boucle locale et les ACL ne protègent pas contre un programme exécuté sous le même compte. Les échantillons TCP ne garantissent pas l’absence de connexions transitoires. Voir les [limites de collecte](../docs/observability-architecture.md) et les [contrôles](../docs/phase8-validation.md).
+
+## Charge et résilience
+
+Utiliser une clé virtuelle éphémère par utilisateur. Réserver la clé maître au provisionnement et à la révocation. Interdire les identifiants dans les arguments, résultats et journaux. Le proxy valide le type des options de streaming et limite les options autorisées à `include_usage`. Les contrôles de quotas volontaires se déroulent séparément des mesures de capacité.
+
+Limiter les pannes au laboratoire et vérifier l’absence de clients tiers. Garder les instantanés PostgreSQL dans le répertoire protégé sur D:. La restauration de test utilise uniquement un cluster neuf. La [liste de contrôle](../docs/hardening-checklist.md) et la [procédure](../docs/resilience-testing.md) précisent les conditions d’arrêt et de reprise.

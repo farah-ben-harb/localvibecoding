@@ -35,6 +35,10 @@ Le serveur Python utilise stdio pour les sept outils en lecture seule. Les agent
 
 L’exporteur Python sur `127.0.0.1:9108` agrège les événements techniques de LiteLLM et du serveur MCP, les compteurs de tokens et les mesures matérielles. Prometheus sur `127.0.0.1:9090` interroge l’exporteur et sa propre instance toutes les 30 secondes. Grafana OSS sur `127.0.0.1:3000` lit Prometheus. Le [schéma de collecte](observability-architecture.md) décrit les frontières d’accès et la persistance.
 
+### Charge et résilience de phase 9
+
+Le [générateur](../benchmarks/load/load_runner.py) crée une tâche asynchrone par identité virtuelle et envoie les requêtes à LiteLLM en streaming. Les sondes du poste complètent les métriques Prometheus. Les [tests IAM](hardening-checklist.md) utilisent des clés distinctes. Les [exercices de résilience](resilience-testing.md) utilisent une instance Ollama temporaire sur 11435 et un cluster PostgreSQL indépendant sur 55432 pour l’essai de restauration. Ces deux ports sont réservés aux exercices.
+
 ## Architecture cible
 
 ## Vue logique

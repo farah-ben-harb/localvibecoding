@@ -66,9 +66,18 @@
 - [x] Collecter les mesures de LiteLLM, du serveur MCP et du poste Windows.
 - [x] Versionner trois tableaux de bord et six [règles locales](alerting-runbook.md).
 - [x] Vérifier le redémarrage, la consommation et les [résultats de validation](phase8-validation.md).
-- [ ] Attendre la validation avant fusion et avant la phase 9.
+- [x] Intégrer la PR #12 après validation dans `292625a`.
 
-## Phase 9 — durcissement et CI
+## Phase 9 — charge, résilience et durcissement
+
+- [x] Développer le [client asynchrone](../benchmarks/load/README.md) et comparer les paliers à un et deux utilisateurs.
+- [x] Vérifier les quotas, les refus et la révocation des clés de test.
+- [x] Mesurer la reprise des services et restaurer une copie PostgreSQL isolée.
+- [x] Publier les [mesures](phase9-validation.md) et préparer le [protocole GPU](gpu-qualification-plan.md).
+- [ ] Reprendre le palier à quatre si les ressources le permettent.
+- [ ] Attendre la validation avant fusion et avant la phase 10.
+
+## Phase 10 — CI et exploitation
 
 - Ajouter les tests automatisés, scans de secrets et contrôles de configuration.
 - Documenter sauvegarde, rétention, mises à jour et réponse à incident.
