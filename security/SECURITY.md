@@ -31,7 +31,7 @@
 
 Le premier lancement génère 32 octets aléatoires avec `secrets.token_hex`. Windows DPAPI chiffre la clé dans `.gateway/master.secret` pour le compte courant. Git ignore ce dossier. Le serveur déchiffre la clé en mémoire et renseigne `LITELLM_MASTER_KEY` dans son propre processus. Le vérificateur utilise la même protection. Réserver la clé à l’administration et aux tests.
 
-Le filtre autorise la santé, la liste des modèles et le chat textuel des deux alias. La création et la révocation de clés exigent la clé maître. Les requêtes de chat excluent les surcharges de fournisseur et les outils. Les scripts contrôlent les adresses d’écoute. Un processus local peut appeler Ollama directement ou accéder aux secrets du même compte Windows. Cette configuration suppose un poste de confiance.
+Le filtre autorise la santé, la liste des modèles, le chat et les messages Anthropic des deux alias. Les outils sont limités aux fonctions locales. Les surcharges de fournisseur sont refusées. La création et la révocation de clés exigent la clé maître. La modification du quota exige aussi un indicateur temporaire de maintenance. Un processus local peut appeler Ollama directement ou accéder aux secrets du même compte Windows. Cette configuration suppose un poste de confiance.
 
 La configuration désactive la télémétrie, la journalisation des messages et les journaux d’erreurs en base. Les compteurs de consommation restent actifs. Les sorties du serveur et les journaux d’accès Uvicorn sont désactivés. Le vérificateur affiche uniquement des statuts et des mesures. Les journaux propres à Ollama dépendent de son réglage local.
 
@@ -42,3 +42,11 @@ DPAPI protège les mots de passe, les clés virtuelles et le sel de LiteLLM. Les
 PostgreSQL écoute uniquement sur 127.0.0.1 avec SCRAM-SHA-256. Les journaux de requêtes et de paramètres sont désactivés. L’application utilise un compte propriétaire de sa base pour les migrations. Un compromis de ce compte permettrait de modifier les données et le schéma de cette base.
 
 Le watchdog de processus Prisma est désactivé sur Windows en raison du comportement de `os.kill`. Le contrôle de démarrage reste actif. En cas de panne, vérifier la base puis redémarrer LiteLLM. Les quotas sont locaux au processus et la rotation par remplacement implique une courte coexistence des clés.
+
+## Exécution des agents
+
+Le lanceur refuse les comptes élevés, crée un profil vierge et transmet uniquement la clé virtuelle du client. L’environnement hérité est limité aux variables Windows nécessaires. Les configurations Git et les identifiants GitHub habituels sont exclus. Un verrou empêche deux campagnes simultanées. Le Job Windows limite l’arrêt aux processus du client. La surveillance échantillonne les connexions TCP et interrompt une connexion externe ou directe à Ollama détectée.
+
+Les processus partagent le compte Windows. Le Job et les règles de permissions ne constituent pas une isolation système. Les variables de proxy et l’échantillonnage TCP ne remplacent pas un pare-feu. Les journaux de session OpenCode peuvent contenir des conversations de test dans `.gateway/runs/`. Réserver cet espace aux données synthétiques. Le rapport de mesures contient uniquement les compteurs et les statuts.
+
+En phase 5 bis, les mêmes restrictions s’appliquent à `.gateway/bis/`. Les clés de test expirent après 30 minutes. Le lanceur les révoque en fin de série et vérifie le refus avant suppression de leur copie DPAPI. Le serveur MCP local autorise uniquement les opérations du scénario sur le fichier fictif. Il rejette les chemins arbitraires et interprète les expressions arithmétiques sans exécuter le code généré. La surveillance interrompt aussi les connexions directes à PostgreSQL.

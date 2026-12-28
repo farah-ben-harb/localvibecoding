@@ -29,13 +29,22 @@
 - [x] Installer le cluster local, vérifier SCRAM et appliquer les migrations.
 - [x] Créer et tester deux profils avec quotas, suivi, rotation et révocation.
 - [x] Vérifier la persistance, les permissions et le catalogue de sauvegarde.
-- [ ] Validation de la phase 4 avant fusion.
+- [x] Validation de la phase 4 et fusion de la PR #4.
 
 ## Phase 5 — agents et outils
 
-- Utiliser les identités distinctes définies en phase 4.
-- Définir un agent de programmation avec permissions minimales.
-- Ajouter un serveur MCP local et tester la validation des chemins.
+- [x] Utiliser les identités distinctes de phase 4.
+- [x] Tester les deux protocoles et les cinq scénarios par client.
+- [ ] Valider les limites constatées avant fusion.
+- [ ] Stabiliser la lecture, les outils Anthropic et la consommation du 4B.
+- [ ] Préparer les contrôles MCP lors d’une phase dédiée.
+
+## Phase 5 bis — diagnostic des agents
+
+- [x] Vérifier les deux routes et les actions sur fichiers avec le 1.7B.
+- [x] Contrôler les corrections après échec des tests et révoquer les clés temporaires.
+- [ ] Requalifier le format des réponses OpenCode et la stabilité sous pression mémoire.
+- [ ] Attendre la validation de la PR #6 avant intégration.
 
 ## Phase 6 — benchmarks reproductibles
 

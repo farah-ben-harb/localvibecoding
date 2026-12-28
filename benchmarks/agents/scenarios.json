@@ -1,0 +1,7 @@
+[
+  {"id":"generation","prompt":"Écris uniquement def double(x) qui renvoie le double de x. Une seule instruction return."},
+  {"id":"lecture","prompt":"Lis sample.py avec l’outil de lecture. Quel est le nom de la fonction et que fait-elle ?"},
+  {"id":"correction","prompt":"Lis sample.py. Le bug est que double(3) renvoie 5. Donne uniquement la fonction corrigée, avec une seule instruction return."},
+  {"id":"tests","prompt":"Donne uniquement trois lignes self.assertEqual(double(n), résultat) pour n égal à -2, 0 et 3. Aucun import."},
+  {"id":"autocorrection","prompt":"Le test double(3) == 6 échoue. Propose uniquement la fonction corrigée def double(x) avec une instruction return. Le banc de test l’exécutera."}
+]

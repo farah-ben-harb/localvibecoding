@@ -2,10 +2,14 @@ model_list:
   - model_name: local-qwen-1.7b
     litellm_params:
       model: ollama_chat/qwen3:1.7b
+      num_ctx: 4096
+      reasoning_effort: none
       api_base: http://127.0.0.1:11434
   - model_name: local-qwen-4b
     litellm_params:
       model: ollama_chat/qwen3:4b
+      num_ctx: 4096
+      reasoning_effort: none
       api_base: http://127.0.0.1:11434
 
 general_settings:

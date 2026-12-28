@@ -19,15 +19,26 @@ PROFILES = {
 }
 
 
-def issue(alias, model, rpm, tpm):
+def issue(alias, model, rpm, tpm, duration=None):
     settings = {"key_alias": alias, "models": [model], "rpm_limit": rpm,
                 "tpm_limit": tpm, "max_parallel_requests": 1}
+    if duration:
+        settings["duration"] = duration
     result = verify("/key/generate", "Création", master_key(), settings)
     return result["key"]
 
 
 def revoke(key):
     verify("/key/delete", "Révocation", master_key(), {"keys": [key]})
+
+
+def quota(alias, limit):
+    flag = STATE / "quota-maintenance"
+    flag.touch(exist_ok=False)
+    try:
+        verify("/key/update", "Quota TPM", master_key(), {"key": read(alias), "tpm_limit": limit})
+    finally:
+        flag.unlink()
 
 
 def manage(action, alias):
@@ -91,12 +102,14 @@ def validate():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["create", "rotate", "revoke", "validate"])
+    parser.add_argument("action", choices=["create", "rotate", "revoke", "validate", "raise-tpm", "restore-tpm"])
     parser.add_argument("alias", choices=PROFILES, nargs="?")
     args = parser.parse_args()
     try:
         if args.action == "validate":
             validate()
+        elif args.action in ("raise-tpm", "restore-tpm"):
+            quota(args.alias, 8192 if args.action == "raise-tpm" else PROFILES[args.alias][2])
         else:
             manage(args.action, args.alias)
     except Exception as error:

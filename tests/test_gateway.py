@@ -2,16 +2,35 @@ import json
 import unittest
 from unittest.mock import patch
 
-from scripts.gateway import allowed_chat
+from scripts.gateway import ALIASES
+from scripts.agent_protocol import CHAT, MESSAGES, prepare, visible_event
 from scripts.check_gateway import TEST, parse_stream, verify
 
 
 class GatewayTests(unittest.TestCase):
+    def test_stream_first_visible_event(self):
+        self.assertFalse(visible_event(b'data: {"type":"message_start"}'))
+        self.assertFalse(visible_event(b'data: {"choices":[{"delta":{"role":"assistant"}}]}'))
+        self.assertTrue(visible_event(b'data: {"choices":[{"delta":{"tool_calls":[{}]}}]}'))
+        self.assertTrue(visible_event(b'data: {"type":"content_block_delta","delta":{"text":"OK"}}'))
+
     def test_only_local_text(self):
-        self.assertTrue(allowed_chat(json.dumps(TEST)))
+        self.assertEqual(prepare(json.dumps(TEST), CHAT, ALIASES)["model"], TEST["model"])
         for field in ({"model": "other"}, {"api_base": "http://example.org"},
-                      {"messages": [{"role": "user", "content": []}]}, {"tools": []}):
-            self.assertFalse(allowed_chat(json.dumps(dict(TEST, **field))))
+                      {"messages": [{"role": "user", "content": [{"type":"image_url"}]}]},
+                      {"tools": [{"type": "web_search"}]}):
+            with self.assertRaises(ValueError):
+                prepare(json.dumps(dict(TEST, **field)), CHAT, ALIASES)
+
+    def test_messages_and_limits(self):
+        body = {"model": "local-qwen-4b", "max_tokens": 4000, "output_config": {"effort": "low"},
+                "messages": [{"role": "user", "content": "Test"}, {"role": "system", "content": "Local"}]}
+        data = prepare(json.dumps(body), MESSAGES, ALIASES)
+        self.assertEqual(data["max_tokens"], 256)
+        self.assertEqual(data["system"][0]["text"], "Local")
+        for field in ("api_base", "api_key", "custom_llm_provider", "fallbacks", "extra_body"):
+            with self.assertRaises(ValueError):
+                prepare(json.dumps(dict(body, **{field: "test"})), MESSAGES, ALIASES)
 
     def test_stream_requires_visible_content_and_end(self):
         message = b'data: {"choices":[{"delta":{"content":"OK"}}]}\n'
