@@ -85,3 +85,11 @@ class MonitoringTests(unittest.TestCase):
         self.assertNotIn("temperature.gpu", values)
         command.side_effect = FileNotFoundError
         self.assertEqual(exporter.gpu(), {})
+
+    def test_dashboard_source(self):
+        files = (exporter.ROOT / "monitoring/grafana/dashboards").glob("*.json")
+        dashboards = [json.loads(file.read_text(encoding="utf-8")) for file in files]
+        self.assertEqual({d["uid"] for d in dashboards}, {"lab-gateway", "lab-infra", "lab-mcp"})
+        for dashboard in dashboards:
+            for panel in dashboard["panels"]:
+                self.assertEqual(panel["targets"][0]["datasource"]["uid"], "lab-prometheus")
