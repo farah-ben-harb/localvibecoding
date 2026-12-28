@@ -35,7 +35,7 @@
 
 - [x] Utiliser les identités distinctes de phase 4.
 - [x] Tester les deux protocoles et les cinq scénarios par client.
-- [ ] Valider les limites constatées avant fusion.
+- [x] Valider les limites constatées avant fusion.
 - [ ] Stabiliser la lecture, les outils Anthropic et la consommation du 4B.
 - [ ] Préparer les contrôles MCP lors d’une phase dédiée.
 
@@ -44,13 +44,14 @@
 - [x] Vérifier les deux routes et les actions sur fichiers avec le 1.7B.
 - [x] Contrôler les corrections après échec des tests et révoquer les clés temporaires.
 - [ ] Requalifier le format des réponses OpenCode et la stabilité sous pression mémoire.
-- [ ] Attendre la validation de la PR #6 avant intégration.
+- [x] Intégrer la PR #6 après validation dans `4ce0e4e`.
 
 ## Phase 6 — benchmarks reproductibles
 
-- Définir un jeu de tâches versionné et non sensible.
-- Capturer latence, tokens, mémoire, erreurs et qualité.
-- Comparer les modèles et les harness sans inventer ni extrapoler les scores.
+- [x] Versionner huit tâches fictives et leurs critères de validation.
+- [x] Comparer les clients sur le même modèle et publier les [mesures](phase6-validation.md).
+- [x] Préparer le [protocole GPU](gpu-qualification-plan.md) pour les modèles disponibles sur la machine 5.
+- [ ] Valider la comparaison avant fusion et avant la phase 7.
 
 ## Phase 7 — durcissement et CI
 

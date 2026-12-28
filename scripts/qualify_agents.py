@@ -23,23 +23,26 @@ FIXED = "def double(x):\n    return x * 2\n"
 BROKEN = "def double(x):\n    return x + 2\n"
 
 
-def setup(profile, alias, case, work):
+def setup(profile, alias, case, work, *, task=None, server=None, steps=None):
     env = environment(work)
     subprocess.run(["git", "init", "-q"], env=env, cwd=work, check=True, capture_output=True)
-    tools = SCOPES.get(case, [])
-    prompt = CASES[case] + " /no_think"
+    tools = task["tools"] if task else SCOPES.get(case, [])
+    prompt = (task["prompt"] if task else CASES[case]) + " /no_think"
+    if steps is None:
+        steps = 4 if case == "repair" else 2 if tools else 1
     if tools:
         names = {t: ("fixture_" if profile == "opencode" else "mcp__fixture__") + t for t in tools}
         for name, full in names.items():
             prompt = prompt.replace(name, full)
     args = command(profile, work, env, prompt, key=read(alias), model=MODEL)
-    tool_server = [sys.executable, "-I", "-S", str(CONFIG.parents[1] / "scripts/bis_tools.py"), case]
+    server = server or CONFIG.parents[1] / "scripts/bis_tools.py"
+    tool_server = [sys.executable, "-I", "-S", str(server), case]
     if profile == "opencode":
         config = json.loads((CONFIG / "opencode.json").read_text(encoding="utf-8"))
         config["agents"]["lab"]["system"] = "Use <tool_call> tags for tools. Reply briefly."
-        if case in ("text", "tool"):
+        if not task and case in ("text", "tool"):
             config["agents"]["lab"]["system"] = "No explanation. Use <tool_call> tags if needed. Output only the requested value."
-        config["agents"]["lab"]["steps"] = 4 if case == "repair" else 2 if tools else 1
+        config["agents"]["lab"]["steps"] = steps
         config["permissions"] = [p for p in config["permissions"] if p["action"] != "read"]
         if tools:
             config["mcp"] = {"servers": {"fixture": {"type": "local", "command": tool_server,
@@ -50,7 +53,7 @@ def setup(profile, alias, case, work):
     else:
         args[args.index("--tools") + 1] = ""
         args[args.index("--system-prompt") + 1] = "Follow the task. Use only the requested tool. Reply briefly."
-        args[args.index("--max-turns") + 1] = "4" if case == "repair" else "2" if tools else "1"
+        args[args.index("--max-turns") + 1] = str(steps)
         if tools:
             config = json.loads((CONFIG / "claude.json").read_text(encoding="utf-8"))
             config["permissions"]["allow"] = list(names.values())

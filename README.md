@@ -4,7 +4,9 @@ Plateforme locale et sécurisée pour expérimenter plusieurs agents IA de progr
 
 ## État du projet
 
-Phase 5 bis — qualification locale des deux agents avec Qwen3 1.7B. Le [guide de diagnostic](docs/agents/troubleshooting.md) détaille les essais isolés, les clés temporaires et les seuils mémoire. Les commandes historiques ci-dessous utilisent les profils permanents.
+Phase 6 — comparaison locale d’OpenCode et Claude Code avec Qwen3 1.7B. Le [banc d’essai](benchmarks/agents/README.md) décrit le lancement, les [résultats](docs/phase6-validation.md) présentent les mesures et la [méthode](docs/agents-benchmark-methodology.md) précise les critères. Le [protocole GPU](docs/gpu-qualification-plan.md) reste à exécuter sur la machine 5.
+
+Les commandes historiques ci-dessous utilisent les profils permanents. Le [guide de diagnostic](docs/agents/troubleshooting.md) conserve les essais de phase 5 bis.
 
 Après démarrage des services, lancer un seul scénario à la fois. Les scripts chargent les clés virtuelles depuis DPAPI et utilisent un répertoire isolé par essai.
 

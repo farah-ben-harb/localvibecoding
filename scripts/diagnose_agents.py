@@ -62,8 +62,8 @@ def save_row(row):
 
 
 @contextmanager
-def temporary_key(profile):
-    alias = "bis-" + profile + "-" + uuid4().hex[:8]
+def temporary_key(profile, campaign="bis"):
+    alias = campaign + "-" + profile + "-" + uuid4().hex[:8]
     key = issue(alias, MODEL, 8, 8192, duration="30m")
     file = STATE / (alias + ".secret")
     try:
@@ -98,11 +98,15 @@ class Monitor:
         self.min_free = memory()
         self.peak_ram = 0
         self.peak_vram = None
+        self.cpu = []
         self.critical = False
 
     def sample(self):
+        psutil.cpu_percent()
         while not self.stop.is_set():
             vm = psutil.virtual_memory()
+            if self.peak_ram:
+                self.cpu.append(psutil.cpu_percent())
             self.min_free = min(self.min_free, round(vm.available / 1048576))
             self.peak_ram = max(self.peak_ram, round((vm.total - vm.available) / 1048576))
             if self.min_free < FLOOR:

@@ -1,0 +1,188 @@
+[
+  {
+    "date": "2026-12-28T09:55:59+00:00",
+    "agent": "opencode",
+    "case": "mcp",
+    "repetition": 1,
+    "thermal": "cold",
+    "model": "local-qwen-1.7b",
+    "context": 4096,
+    "success": false,
+    "first_pass": false,
+    "seconds": 15.418,
+    "ttft": 10.829,
+    "ttft_all": [
+      10.829
+    ],
+    "system_chars": [
+      948
+    ],
+    "http": [
+      200
+    ],
+    "requests": 1,
+    "iterations": 1,
+    "accounted": 1,
+    "input": 516,
+    "output": 14,
+    "tool_calls": 0,
+    "tool_ok": 0,
+    "tool_denied": 0,
+    "tool_errors": 0,
+    "corrections": 0,
+    "timeout": false,
+    "stop": null,
+    "exit": 0,
+    "free": 5173,
+    "free_min": 3105,
+    "ram_peak": 21206,
+    "vram_peak": 669,
+    "cpu_mean": 54.1,
+    "cpu_peak": 100.0,
+    "ports": [
+      "4000",
+      "60628",
+      "60629",
+      "60630",
+      "60635",
+      "60636"
+    ]
+  },
+  {
+    "date": "2026-12-28T09:56:16+00:00",
+    "agent": "claude-code",
+    "case": "mcp",
+    "repetition": 1,
+    "thermal": "warm",
+    "model": "local-qwen-1.7b",
+    "context": 4096,
+    "success": false,
+    "first_pass": false,
+    "seconds": 10.459,
+    "ttft": 1.875,
+    "ttft_all": [
+      1.875
+    ],
+    "system_chars": [
+      1178
+    ],
+    "http": [
+      200
+    ],
+    "requests": 1,
+    "iterations": 1,
+    "accounted": 1,
+    "input": 480,
+    "output": 18,
+    "tool_calls": 0,
+    "tool_ok": 0,
+    "tool_denied": 0,
+    "tool_errors": 0,
+    "corrections": 0,
+    "timeout": false,
+    "stop": null,
+    "exit": 0,
+    "free": 3443,
+    "free_min": 2670,
+    "ram_peak": 21641,
+    "vram_peak": 669,
+    "cpu_mean": 93.1,
+    "cpu_peak": 100.0,
+    "ports": [
+      "4000"
+    ]
+  },
+  {
+    "date": "2026-12-28T09:56:43+00:00",
+    "agent": "claude-code",
+    "case": "mcp",
+    "repetition": 2,
+    "thermal": "cold",
+    "model": "local-qwen-1.7b",
+    "context": 4096,
+    "success": false,
+    "first_pass": false,
+    "seconds": 15.095,
+    "ttft": 9.594,
+    "ttft_all": [
+      9.594
+    ],
+    "system_chars": [
+      1178
+    ],
+    "http": [
+      200
+    ],
+    "requests": 1,
+    "iterations": 1,
+    "accounted": 1,
+    "input": 479,
+    "output": 18,
+    "tool_calls": 0,
+    "tool_ok": 0,
+    "tool_denied": 0,
+    "tool_errors": 0,
+    "corrections": 0,
+    "timeout": false,
+    "stop": null,
+    "exit": 0,
+    "free": 4612,
+    "free_min": 3098,
+    "ram_peak": 21213,
+    "vram_peak": 667,
+    "cpu_mean": 84.7,
+    "cpu_peak": 100.0,
+    "ports": [
+      "4000"
+    ]
+  },
+  {
+    "date": "2026-12-28T09:57:08+00:00",
+    "agent": "opencode",
+    "case": "mcp",
+    "repetition": 2,
+    "thermal": "warm",
+    "model": "local-qwen-1.7b",
+    "context": 4096,
+    "success": false,
+    "first_pass": false,
+    "seconds": 6.956,
+    "ttft": 1.453,
+    "ttft_all": [
+      1.453
+    ],
+    "system_chars": [
+      948
+    ],
+    "http": [
+      200
+    ],
+    "requests": 1,
+    "iterations": 1,
+    "accounted": 1,
+    "input": 501,
+    "output": 14,
+    "tool_calls": 0,
+    "tool_ok": 0,
+    "tool_denied": 0,
+    "tool_errors": 0,
+    "corrections": 0,
+    "timeout": false,
+    "stop": null,
+    "exit": 0,
+    "free": 3140,
+    "free_min": 3086,
+    "ram_peak": 21225,
+    "vram_peak": 667,
+    "cpu_mean": 79.7,
+    "cpu_peak": 99.1,
+    "ports": [
+      "4000",
+      "53246",
+      "53247",
+      "53248",
+      "53254",
+      "53255"
+    ]
+  }
+]

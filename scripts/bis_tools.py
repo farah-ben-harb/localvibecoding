@@ -91,7 +91,7 @@ def invoke(work, scenario, name, args):
     return message, {"tests": tests, "failures": failures}
 
 
-def serve(scenario):
+def serve(scenario, *, scopes=SCOPES, describe=spec, handler=invoke):
     work = Path.cwd().resolve()
     for line in sys.stdin:
         req = json.loads(line)
@@ -103,14 +103,17 @@ def serve(scenario):
             result = {"protocolVersion": req["params"]["protocolVersion"], "capabilities": {"tools": {}},
                       "serverInfo": {"name": "fixture", "version": "1.0"}}
         elif method == "tools/list":
-            result = {"tools": [spec(name) for name in SCOPES[scenario]]}
+            result = {"tools": [describe(name) for name in scopes[scenario]]}
         elif method == "tools/call":
             params = req["params"]
             name = params.get("name")
-            record = {"tool": name if name in SCOPES[scenario] else "unknown"}
+            record = {"tool": name if name in scopes[scenario] else "unknown"}
             try:
-                message, info = invoke(work, scenario, name, params.get("arguments", {}))
+                message, info = handler(work, scenario, name, params.get("arguments", {}))
                 record.update(info, ok=True)
+            except PermissionError:
+                message = "Access denied by fixture policy."
+                record.update(ok=False, denied=True)
             except (ValueError, SyntaxError, OSError, TypeError) as error:
                 message = "Rejected: use only the declared tool and valid arguments."
                 record.update(ok=False, error=type(error).__name__)

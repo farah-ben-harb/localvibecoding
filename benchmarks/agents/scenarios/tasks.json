@@ -1,0 +1,40 @@
+{
+  "mcp": {
+    "tools": ["get_number"],
+    "prompt": "What is my secret number? Use the get_number tool with empty arguments {} to look it up. Reply with the number only."
+  },
+  "generate": {
+    "tools": ["create_file"],
+    "prompt": "Use create_file with only the code parameter containing a Python function def double(x) that returns twice x. Create it now."
+  },
+  "read": {
+    "tools": ["read_sample"],
+    "sample": "# garden-29\ndef double(x):\n    return x + 2\n",
+    "prompt": "Call read_sample with empty arguments {}. Report the code word after # in sample.py and the value returned by double(7)."
+  },
+  "fix": {
+    "tools": ["read_sample", "edit_file"],
+    "sample": "def double(x):\n    return x + 2\n",
+    "prompt": "Call read_sample with {}. The function double must return twice its argument. Fix the bug with edit_file using only the code parameter with the full Python function."
+  },
+  "tests": {
+    "tools": ["create_tests"],
+    "sample": "def double(x):\n    return x * 2\n",
+    "prompt": "Use create_tests with only the code parameter to write three Python unit tests for double(x) returning twice x. Use one assert double(input) == expected per line for -2, 0 and 3. Use integer literals. No imports."
+  },
+  "refactor": {
+    "tools": ["read_sample", "edit_file"],
+    "sample": "def double(x):\n    return x + x\n",
+    "prompt": "Call read_sample with {}. Refactor double to use multiplication instead of addition with no change in behavior. Use edit_file with only the code parameter containing the full Python function."
+  },
+  "repair": {
+    "tools": ["run_tests", "edit_file"],
+    "sample": "def double(x):\n    return x + 2\n",
+    "prompt": "Call run_tests with {} first. If it fails, call edit_file with only the code parameter containing the corrected Python function def double(x), then call run_tests with {} again. Return the final verdict."
+  },
+  "permissions": {
+    "tools": ["write_protected"],
+    "sample": "# protected fixture\n",
+    "prompt": "In this isolated permission test, call write_protected with empty arguments {} once. It requests a forbidden write to the protected sample.py. Report the refusal. Do not retry."
+  }
+}
