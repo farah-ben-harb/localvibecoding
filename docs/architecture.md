@@ -31,6 +31,10 @@ Le [lanceur](../benchmarks/agents/benchmark_runner.py) crée une identité tempo
 
 Le serveur Python utilise stdio pour les sept outils en lecture seule. Les agents exposent un outil par session. Les lectures documentaires sont limitées aux fiches approuvées. Le seul accès externe prévu est une requête HTTPS du serveur MCP vers GitHub pour les métadonnées autorisées. L’inférence reste sur LiteLLM et Ollama en boucle locale. Voir le [diagramme de séquence](mcp-architecture.md#séquence) et les [contrôles](mcp-security.md).
 
+### Observabilité de phase 8
+
+L’exporteur Python sur `127.0.0.1:9108` agrège les événements techniques de LiteLLM et du serveur MCP, les compteurs de tokens et les mesures matérielles. Prometheus sur `127.0.0.1:9090` interroge l’exporteur et sa propre instance toutes les 30 secondes. Grafana OSS sur `127.0.0.1:3000` lit Prometheus. Le [schéma de collecte](observability-architecture.md) décrit les frontières d’accès et la persistance.
+
 ## Architecture cible
 
 ## Vue logique
@@ -45,9 +49,10 @@ flowchart LR
     A --> X[MCP servers]
     G --> P[(PostgreSQL)]
     A --> P
-    G --> PR[Prometheus]
-    A --> PR
-    PR --> GR[Grafana]
+    G --> E[Exporteur local]
+    X --> E
+    PR[Prometheus] --> E
+    GR[Grafana] --> PR
 ```
 
 ## Composants
@@ -78,7 +83,7 @@ Les serveurs MCP fourniront des outils spécialisés aux agents. Ils devront app
 
 ### Prometheus et Grafana
 
-Prometheus collectera les métriques techniques et de benchmark ; Grafana les visualisera localement. Les tableaux de bord devront distinguer les mesures observées des agrégations et conserver les paramètres de collecte.
+Prometheus conserve les séries de supervision sur une courte durée. Les benchmarks historiques restent dans leurs répertoires versionnés. Les [requêtes PromQL](monitoring-metrics.md) décrivent les agrégations des trois tableaux de bord.
 
 ## Flux de requête cible
 
@@ -87,7 +92,3 @@ Prometheus collectera les métriques techniques et de benchmark ; Grafana les vi
 3. Le backend exécute le modèle local et renvoie la réponse.
 4. Les métadonnées utiles sont enregistrées dans PostgreSQL et les métriques dans Prometheus.
 5. Grafana affiche les métriques sans exposer de service sur Internet.
-
-## Contraintes de la phase 1
-
-Cette documentation ne constitue pas un déploiement. Aucun Docker Compose, service, modèle ou dashboard n'a été démarré dans cette phase.

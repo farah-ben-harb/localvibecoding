@@ -54,3 +54,11 @@ En phase 5 bis, les mêmes restrictions s’appliquent à `.gateway/bis/`. Les c
 ## MCP et GitHub
 
 Le serveur de phase 7 utilise stdio, des fiches locales approuvées et des métadonnées GitHub filtrées. Aucun outil d’écriture distante n’est disponible. Seul le processus MCP autorisé peut utiliser HTTPS pour les lectures GitHub. Les profils agents restent isolés et l’inférence locale. La [politique MCP](../docs/mcp-security.md) décrit les limites du contrôle Windows. Le [guide GitHub](../docs/mcp-github-integration.md) détaille la révocation d’un éventuel jeton dédié. Les opérations de livraison Git sont réalisées séparément par la personne autorisée.
+
+## Supervision locale
+
+Limiter les écoutes à la boucle locale. Réserver `GET /metrics` de LiteLLM aux diagnostics administratifs. Prometheus collecte uniquement l’exporteur et sa propre instance, sans clé maître. Les labels de l’exporteur utilisent des listes fermées. Interdire tout prompt, réponse, clé, identifiant de requête ou argument MCP dans les séries.
+
+Grafana exige une authentification. Le superviseur charge le mot de passe et la clé de chiffrement depuis DPAPI dans le seul processus Grafana. Désactiver l’accès anonyme, les inscriptions, les mises à jour automatiques, la télémétrie, les tableaux publics et les instantanés externes. Préserver les ACL du répertoire d’installation et de `.gateway`.
+
+Les interfaces de Prometheus et de l’exporteur restent accessibles aux processus locaux. La boucle locale et les ACL ne protègent pas contre un programme exécuté sous le même compte. Les échantillons TCP ne garantissent pas l’absence de connexions transitoires. Voir les [limites de collecte](../docs/observability-architecture.md) et les [contrôles](../docs/phase8-validation.md).
