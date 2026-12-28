@@ -50,3 +50,7 @@ Le lanceur refuse les comptes élevés, crée un profil vierge et transmet uniqu
 Les processus partagent le compte Windows. Le Job et les règles de permissions ne constituent pas une isolation système. Les variables de proxy et l’échantillonnage TCP ne remplacent pas un pare-feu. Les journaux de session OpenCode peuvent contenir des conversations de test dans `.gateway/runs/`. Réserver cet espace aux données synthétiques. Le rapport de mesures contient uniquement les compteurs et les statuts.
 
 En phase 5 bis, les mêmes restrictions s’appliquent à `.gateway/bis/`. Les clés de test expirent après 30 minutes. Le lanceur les révoque en fin de série et vérifie le refus avant suppression de leur copie DPAPI. Le serveur MCP local autorise uniquement les opérations du scénario sur le fichier fictif. Il rejette les chemins arbitraires et interprète les expressions arithmétiques sans exécuter le code généré. La surveillance interrompt aussi les connexions directes à PostgreSQL.
+
+## MCP et GitHub
+
+Le serveur de phase 7 utilise stdio, des fiches locales approuvées et des métadonnées GitHub filtrées. Aucun outil d’écriture distante n’est disponible. Seul le processus MCP autorisé peut utiliser HTTPS pour les lectures GitHub. Les profils agents restent isolés et l’inférence locale. La [politique MCP](../docs/mcp-security.md) décrit les limites du contrôle Windows. Le [guide GitHub](../docs/mcp-github-integration.md) détaille la révocation d’un éventuel jeton dédié. Les opérations de livraison Git sont réalisées séparément par la personne autorisée.

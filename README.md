@@ -4,7 +4,9 @@ Plateforme locale et sécurisée pour expérimenter plusieurs agents IA de progr
 
 ## État du projet
 
-Phase 6 — comparaison locale d’OpenCode et Claude Code avec Qwen3 1.7B. Le [banc d’essai](benchmarks/agents/README.md) décrit le lancement, les [résultats](docs/phase6-validation.md) présentent les mesures et la [méthode](docs/agents-benchmark-methodology.md) précise les critères. Le [protocole GPU](docs/gpu-qualification-plan.md) reste à exécuter sur la machine 5.
+Phase 7 — serveur MCP local en lecture seule pour OpenCode et Claude Code. Le [guide d’installation](docs/mcp-installation.md) décrit les essais, le [rapport](docs/phase7-validation.md) détaille les mesures et le [guide GitHub](docs/mcp-github-integration.md) décrit les accès et leur révocation.
+
+Phase 6 — [banc d’essai](benchmarks/agents/README.md), [résultats](docs/phase6-validation.md), [méthode](docs/agents-benchmark-methodology.md) et [protocole GPU](docs/gpu-qualification-plan.md) à exécuter sur la machine 5.
 
 Les commandes historiques ci-dessous utilisent les profils permanents. Le [guide de diagnostic](docs/agents/troubleshooting.md) conserve les essais de phase 5 bis.
 

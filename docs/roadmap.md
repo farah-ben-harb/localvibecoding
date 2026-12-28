@@ -51,10 +51,17 @@
 - [x] Versionner huit tâches fictives et leurs critères de validation.
 - [x] Comparer les clients sur le même modèle et publier les [mesures](phase6-validation.md).
 - [x] Préparer le [protocole GPU](gpu-qualification-plan.md) pour les modèles disponibles sur la machine 5.
-- [ ] Valider la comparaison avant fusion et avant la phase 7.
+- [x] Valider la comparaison et intégrer la PR #8 dans `8015da7`.
 
-## Phase 7 — durcissement et CI
+## Phase 7 — MCP et intégration GitHub
+
+- [x] Exposer sept outils en lecture seule sur stdio.
+- [x] Vérifier les accès autorisés, les refus et les appels réels des deux agents.
+- [x] Publier les [mesures](phase7-validation.md) et les [règles de sécurité](mcp-security.md).
+- [ ] Attendre la validation avant fusion et avant la phase 8.
+
+## Phase 8 — durcissement et CI
 
 - Ajouter les tests automatisés, scans de secrets et contrôles de configuration.
 - Documenter sauvegarde, rétention, mises à jour et réponse à incident.
-- [x] Dépôt GitHub privé créé après validation explicite.
+- [x] Dépôt GitHub créé après validation explicite. Visibilité publique constatée le 28 décembre 2026.
