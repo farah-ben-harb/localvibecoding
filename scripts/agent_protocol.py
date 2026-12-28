@@ -60,6 +60,14 @@ def prepare(body, path, aliases):
                        {"reasoning_effort", "stream_options", "tool_choice", "top_p", "max_completion_tokens"})
     if not isinstance(data, dict) or data.keys() - fields or data.get("model") not in aliases:
         raise ValueError("Format interdit")
+    if type(data.get("stream", False)) is not bool:
+        raise ValueError("Streaming invalide")
+    if "stream_options" in data:
+        options = data["stream_options"]
+        if not isinstance(options, dict) or options.keys() - {"include_usage"}:
+            raise ValueError("Options de streaming interdites")
+        if type(options.get("include_usage", False)) is not bool:
+            raise ValueError("Compteurs de streaming invalides")
     messages = data.get("messages")
     if anthropic and isinstance(messages, list):
         config = data.pop("output_config", {})

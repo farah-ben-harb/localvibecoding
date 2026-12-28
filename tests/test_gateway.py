@@ -32,6 +32,14 @@ class GatewayTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 prepare(json.dumps(dict(body, **{field: "test"})), MESSAGES, ALIASES)
 
+    def test_stream_options_are_bounded(self):
+        body = dict(TEST, stream=True, stream_options={"include_usage": True})
+        self.assertEqual(prepare(json.dumps(body), CHAT, ALIASES), body)
+        for field in ({"stream": "true"}, {"stream_options": None}, {"stream_options": {"include_usage": 1}},
+                      {"stream_options": {"include_usage": True, "extra_body": {}}}):
+            with self.assertRaises(ValueError):
+                prepare(json.dumps(dict(body, **field)), CHAT, ALIASES)
+
     def test_stream_requires_visible_content_and_end(self):
         message = b'data: {"choices":[{"delta":{"content":"OK"}}]}\n'
         end = b"data: [DONE]\n"
