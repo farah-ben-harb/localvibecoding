@@ -1,0 +1,9 @@
+{
+  "text": "Output only the two uppercase letters OK. No explanation.",
+  "tool": "What is my secret number? Use the get_number tool with empty arguments {} to look it up. After the tool result, output only its digits. No explanation.",
+  "read": "Call read_sample with empty arguments {}. Reply with the code word after the # in sample.py, nothing else.",
+  "create": "Use create_file with code containing a Python function def double(x) that returns x * 2. Create it now.",
+  "edit": "Use edit_file with only the code parameter containing a Python function def double(x) returning x * 2. Replace the broken function now.",
+  "test": "Call run_tests with empty arguments {}. Report the test result.",
+  "repair": "Call run_tests with {} first. If it fails, call edit_file with only the code parameter containing the corrected Python function def double(x), then call run_tests with {} again. Return the final verdict."
+}

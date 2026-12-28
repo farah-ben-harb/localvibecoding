@@ -19,9 +19,11 @@ PROFILES = {
 }
 
 
-def issue(alias, model, rpm, tpm):
+def issue(alias, model, rpm, tpm, duration=None):
     settings = {"key_alias": alias, "models": [model], "rpm_limit": rpm,
                 "tpm_limit": tpm, "max_parallel_requests": 1}
+    if duration:
+        settings["duration"] = duration
     result = verify("/key/generate", "Création", master_key(), settings)
     return result["key"]
 

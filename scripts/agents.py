@@ -13,9 +13,14 @@ import psutil
 import win32api
 import win32job
 
-from vault import ROOT, STATE, read
-from agent_checks import check
-from postgresql import connect
+if __package__:
+    from .vault import ROOT, STATE, read
+    from .agent_checks import check
+    from .postgresql import connect
+else:
+    from vault import ROOT, STATE, read
+    from agent_checks import check
+    from postgresql import connect
 
 SCENARIOS = ROOT / "benchmarks/agents"
 CONFIG = ROOT / "config/agents"
@@ -39,18 +44,17 @@ def environment(work):
     return env
 
 
-def command(profile, work, env, prompt):
+def command(profile, work, env, prompt, *, key=None, model="local-qwen-4b"):
     if profile == "opencode":
         exe = Path(os.environ["APPDATA"]) / "npm/node_modules/@opencode/cli/bin/opencode.exe"
         shutil.copyfile(CONFIG / "opencode.json", work / "opencode.json")
-        env.update(LAB_OPENCODE_KEY=read(profile), OPENCODE_DISABLE_AUTOUPDATE="true",
+        env.update(LAB_OPENCODE_KEY=key or read(profile), OPENCODE_DISABLE_AUTOUPDATE="true",
                    OPENCODE_DISABLE_MODELS_FETCH="true", OPENCODE_DISABLE_DEFAULT_PLUGINS="true",
                    OPENCODE_DISABLE_TELEMETRY="true")
         return [str(exe), "run", "--standalone", "--archived", "--title", "Test local", "--format", "json",
                 "--model", "lab/local-qwen-1.7b", "--agent", "lab", prompt]
     exe = STATE / "claude/node_modules/@anthropic-ai/claude-code-win32-x64/claude.exe"
-    model = "local-qwen-4b"
-    env.update(ANTHROPIC_AUTH_TOKEN=read(profile), ANTHROPIC_BASE_URL="http://127.0.0.1:4000",
+    env.update(ANTHROPIC_AUTH_TOKEN=key or read(profile), ANTHROPIC_BASE_URL="http://127.0.0.1:4000",
                ANTHROPIC_MODEL=model, ANTHROPIC_DEFAULT_HAIKU_MODEL=model,
                ANTHROPIC_DEFAULT_SONNET_MODEL=model, ANTHROPIC_DEFAULT_OPUS_MODEL=model,
                ANTHROPIC_DEFAULT_FABLE_MODEL=model, CLAUDE_CODE_SUBAGENT_MODEL=model,
@@ -65,7 +69,7 @@ def command(profile, work, env, prompt):
             "--model", model, "--max-turns", "2", "--", prompt]
 
 
-def execute(args, work, env):
+def execute(args, work, env, timeout=90):
     """Un Job Windows contient uniquement le client et ses descendants."""
     job = win32job.CreateJobObject(None, "")
     info = win32job.QueryInformationJobObject(job, win32job.JobObjectExtendedLimitInformation)
@@ -76,7 +80,7 @@ def execute(args, work, env):
     reason = None
     try:
         win32job.AssignProcessToJobObject(job, int(process._handle))
-        deadline = time.monotonic() + 90
+        deadline = time.monotonic() + timeout
         while True:
             try:
                 out, err = process.communicate(timeout=0.4)
@@ -99,7 +103,7 @@ def execute(args, work, env):
                                 connections.add(port if host in ("127.0.0.1", "::1") else "externe")
                     except psutil.NoSuchProcess:
                         continue
-                if "externe" in connections or 11434 in connections:
+                if "externe" in connections or 11434 in connections or 5432 in connections:
                     reason = "route interdite"
                 if reason:
                     win32job.TerminateJobObject(job, 1)
