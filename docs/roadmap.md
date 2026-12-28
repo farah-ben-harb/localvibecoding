@@ -58,9 +58,17 @@
 - [x] Exposer sept outils en lecture seule sur stdio.
 - [x] Vérifier les accès autorisés, les refus et les appels réels des deux agents.
 - [x] Publier les [mesures](phase7-validation.md) et les [règles de sécurité](mcp-security.md).
-- [ ] Attendre la validation avant fusion et avant la phase 8.
+- [x] Intégrer la PR #10 après validation dans `db91f58`.
 
-## Phase 8 — durcissement et CI
+## Phase 8 — observabilité
+
+- [x] Installer Prometheus et Grafana OSS sur D: et vérifier les empreintes des archives.
+- [x] Collecter les mesures de LiteLLM, du serveur MCP et du poste Windows.
+- [x] Versionner trois tableaux de bord et six [règles locales](alerting-runbook.md).
+- [x] Vérifier le redémarrage, la consommation et les [résultats de validation](phase8-validation.md).
+- [ ] Attendre la validation avant fusion et avant la phase 9.
+
+## Phase 9 — durcissement et CI
 
 - Ajouter les tests automatisés, scans de secrets et contrôles de configuration.
 - Documenter sauvegarde, rétention, mises à jour et réponse à incident.

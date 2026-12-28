@@ -1,0 +1,109 @@
+rule_files: [alerts.yml]
+evaluation_interval: 30s
+tests:
+  - interval: 30s
+    input_series:
+      - series: 'lab_ram_bytes{state="available"}'
+        values: '1000000000+0x12'
+      - series: lab_gpu_percent
+        values: '95+0x12'
+      - series: 'lab_vram_bytes{state="used"}'
+        values: '95+0x12'
+      - series: 'lab_vram_bytes{state="total"}'
+        values: '100+0x12'
+      - series: 'lab_service_up{service="litellm"}'
+        values: '0+0x12'
+      - series: 'lab_gateway_requests_total{status="5xx"}'
+        values: '0+1x12'
+      - series: lab_gateway_duration_seconds_count
+        values: '0+1x12'
+      - series: lab_gateway_duration_seconds_sum
+        values: '0+20x12'
+    alert_rule_test:
+      - alertname: LabLowMemory
+        eval_time: 30s
+        exp_alerts: []
+      - alertname: LabLowMemory
+        eval_time: 5m
+        exp_alerts:
+          - exp_labels: {"state":"available"}
+            exp_annotations:
+              summary: RAM disponible sous 2 Gio
+      - alertname: LabGpuBusy
+        eval_time: 30s
+        exp_alerts: []
+      - alertname: LabGpuBusy
+        eval_time: 5m
+        exp_alerts:
+          - exp_labels: {}
+            exp_annotations:
+              summary: GPU au-dessus de 90 %
+      - alertname: LabVramBusy
+        eval_time: 30s
+        exp_alerts: []
+      - alertname: LabVramBusy
+        eval_time: 5m
+        exp_alerts:
+          - exp_labels: {}
+            exp_annotations:
+              summary: VRAM au-dessus de 90 %
+      - alertname: LabServiceDown
+        eval_time: 30s
+        exp_alerts: []
+      - alertname: LabServiceDown
+        eval_time: 5m
+        exp_alerts:
+          - exp_labels: {"service":"litellm"}
+            exp_annotations:
+              summary: Service ou exporteur indisponible
+      - alertname: LabServerErrors
+        eval_time: 30s
+        exp_alerts: []
+      - alertname: LabServerErrors
+        eval_time: 5m
+        exp_alerts:
+          - exp_labels: {}
+            exp_annotations:
+              summary: Au moins trois erreurs serveur en cinq minutes
+      - alertname: LabSlowInference
+        eval_time: 30s
+        exp_alerts: []
+      - alertname: LabSlowInference
+        eval_time: 5m
+        exp_alerts:
+          - exp_labels: {}
+            exp_annotations:
+              summary: Latence HTTP moyenne au-dessus de 15 s pour au moins trois requêtes en cinq minutes
+  - interval: 30s
+    input_series:
+      - series: 'lab_ram_bytes{state="available"}'
+        values: '3000000000+0x12'
+      - series: lab_gpu_percent
+        values: '90+0x12'
+      - series: 'lab_service_up{service="litellm"}'
+        values: '1+0x12'
+      - series: 'lab_gateway_requests_total{status="401"}'
+        values: '0+1x12'
+      - series: lab_gateway_duration_seconds_count
+        values: '0 1+0x11'
+      - series: lab_gateway_duration_seconds_sum
+        values: '0 60+0x11'
+    alert_rule_test:
+      - alertname: LabLowMemory
+        eval_time: 5m
+        exp_alerts: []
+      - alertname: LabGpuBusy
+        eval_time: 5m
+        exp_alerts: []
+      - alertname: LabVramBusy
+        eval_time: 5m
+        exp_alerts: []
+      - alertname: LabServiceDown
+        eval_time: 5m
+        exp_alerts: []
+      - alertname: LabServerErrors
+        eval_time: 5m
+        exp_alerts: []
+      - alertname: LabSlowInference
+        eval_time: 5m
+        exp_alerts: []

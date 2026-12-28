@@ -1,0 +1,33 @@
+groups:
+  - name: local-lab
+    rules:
+      - alert: LabLowMemory
+        expr: lab_ram_bytes{state="available"} < 2147483648
+        for: 1m
+        annotations:
+          summary: RAM disponible sous 2 Gio
+      - alert: LabGpuBusy
+        expr: lab_gpu_percent > 90
+        for: 2m
+        annotations:
+          summary: GPU au-dessus de 90 %
+      - alert: LabVramBusy
+        expr: lab_vram_bytes{state="used"} / ignoring(state) lab_vram_bytes{state="total"} > 0.9
+        for: 2m
+        annotations:
+          summary: VRAM au-dessus de 90 %
+      - alert: LabServiceDown
+        expr: lab_service_up == 0 or up{job="lab"} == 0
+        for: 1m
+        annotations:
+          summary: Service ou exporteur indisponible
+      - alert: LabServerErrors
+        expr: sum(increase(lab_gateway_requests_total{status="5xx"}[5m])) >= 3
+        for: 1m
+        annotations:
+          summary: Au moins trois erreurs serveur en cinq minutes
+      - alert: LabSlowInference
+        expr: (sum(rate(lab_gateway_duration_seconds_sum[5m])) / sum(rate(lab_gateway_duration_seconds_count[5m])) > 15) and (sum(increase(lab_gateway_duration_seconds_count[5m])) >= 3)
+        for: 2m
+        annotations:
+          summary: Latence HTTP moyenne au-dessus de 15 s pour au moins trois requêtes en cinq minutes

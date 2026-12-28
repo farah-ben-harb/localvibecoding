@@ -4,6 +4,16 @@ Plateforme locale et sécurisée pour expérimenter plusieurs agents IA de progr
 
 ## État du projet
 
+Phase 8 — supervision locale de LiteLLM, du serveur MCP et du PC. Prometheus évalue six règles et Grafana affiche trois tableaux de bord. Consulter le [guide Windows](docs/monitoring-installation.md), les [métriques](docs/monitoring-metrics.md), les [alertes](docs/alerting-runbook.md) et le [rapport de validation](docs/phase8-validation.md).
+
+Après installation et démarrage de PostgreSQL, Ollama et LiteLLM, utiliser PowerShell 7 depuis la racine du projet.
+
+```powershell
+.\scripts\Start-Monitoring.ps1
+.\scripts\Test-Monitoring.ps1
+.\scripts\Stop-Monitoring.ps1
+```
+
 Phase 7 — serveur MCP local en lecture seule pour OpenCode et Claude Code. Le [guide d’installation](docs/mcp-installation.md) décrit les essais, le [rapport](docs/phase7-validation.md) détaille les mesures et le [guide GitHub](docs/mcp-github-integration.md) décrit les accès et leur révocation.
 
 Phase 6 — [banc d’essai](benchmarks/agents/README.md), [résultats](docs/phase6-validation.md), [méthode](docs/agents-benchmark-methodology.md) et [protocole GPU](docs/gpu-qualification-plan.md) à exécuter sur la machine 5.
@@ -41,10 +51,7 @@ Pour une première installation, suivre le [guide PostgreSQL](docs/postgresql-in
 
 Consulter le [rapport de phase 4](docs/phase4-validation.md), le [guide IAM](docs/iam-and-virtual-keys.md) et la [politique de sécurité](security/SECURITY.md) avant de connecter un client.
 
-- dépôt Git local initialisé sur la branche `main` ;
-- structure modulaire créée ;
-- inventaire matériel et logiciel documenté dans [`docs/hardware-inventory.md`](docs/hardware-inventory.md) ;
-- aucune installation, aucun téléchargement de gros modèle et aucun conteneur déployé pendant cette phase.
+L’[inventaire initial](docs/hardware-inventory.md) décrit le poste avant les installations.
 
 ## Architecture cible
 
@@ -64,8 +71,7 @@ Agents IA / harness
 
 PostgreSQL <---- LiteLLM / agents / benchmarks
 MCP servers <--- agents, accès local contrôlé
-Prometheus -----> métriques
-Grafana ---------> visualisation locale
+LiteLLM et MCP -> exporteur local <- Prometheus <- Grafana
 ```
 
 Les détails sont dans [`docs/architecture.md`](docs/architecture.md).
@@ -77,8 +83,8 @@ infra/                  Infrastructure et futurs Docker Compose
 config/                 Configurations modèles, gateway et agents
 benchmarks/models/      Benchmarks des LLM
 benchmarks/agents/      Benchmarks des harness
-mcp_servers/            Futurs serveurs MCP
-monitoring/             Prometheus et Grafana
+mcp_servers/            Serveur MCP en lecture seule
+monitoring/             Exporteur, règles Prometheus et dashboards Grafana
 security/               Hardening et politique de sécurité
 scripts/                Automatisation
 tests/                  Tests automatisés
@@ -97,10 +103,10 @@ docs/                   Architecture, inventaire et roadmap
 
 Voir [`AGENTS.md`](AGENTS.md) et [`security/SECURITY.md`](security/SECURITY.md).
 
-## Prochaine étape
+## Résultats des benchmarks
 
-Phase 2 ajoute un benchmark reproductible des modèles Ollama dans [`benchmarks/models/`](benchmarks/models/). Il mesure séparément le préchauffage, le TTFT, la latence, les compteurs de tokens, les débits natifs Ollama, la mémoire et la VRAM disponibles, sans exécuter le code généré.
+Le [banc des modèles](benchmarks/models/) mesure séparément le préchauffage, le TTFT, la latence, les compteurs de tokens, les débits natifs Ollama, la mémoire et la VRAM disponibles, sans exécuter le code généré.
 
 Les résultats de la campagne validée sont dans `benchmarks/models/results/benchmark_results.csv`, `benchmarks/models/results/benchmark_report.md` et `benchmarks/models/results/benchmark_metadata.json`.
 
-Avant la phase 6, valider la stabilité de la lecture de fichiers et des réponses du 4B.
+La [feuille de route](docs/roadmap.md) suit les validations par phase.
