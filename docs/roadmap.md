@@ -82,5 +82,5 @@
 - [x] Verrouiller le profil Windows Python 3.12 et vérifier la CI hébergée.
 - [x] Exécuter la [recette finale](final-validation.md) et compléter la [matrice de traçabilité](requirements-traceability.md).
 - [x] Préparer le [transfert GPU](gpu-deployment-guide.md) et les [notes de version](release-notes-v1.0.0.md).
-- [ ] Attendre la validation avant fusion, création du tag et publication de la version 1.0.0.
+- [x] Obtenir la validation de la recette Windows et l’autorisation de publier la version 1.0.0 après les contrôles finaux.
 - [ ] Qualifier le serveur GPU après autorisation.

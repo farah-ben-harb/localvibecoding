@@ -1,11 +1,14 @@
 # Historique des changements
 
-## En préparation — v1.0.0
+## v1.0.0 — Laboratoire Windows validé
 
 - Tests GitHub Actions sous Windows et Ubuntu, rapports JUnit, contrôle des configurations et vérification des dépendances.
 - Profil Windows Python 3.12.10 verrouillé. Mise à niveau de `dnspython` vers 2.9.2 et de `filelock` vers 4.3.0. Génération Prisma séparée des migrations.
 - Scripts de démarrage, d’arrêt et de recette. Mode léger et contrôle des instances actives.
 - Validation des agents, des outils MCP, de GitHub, des quotas et de la supervision. Guides d’exploitation, matrice de traçabilité et protocole GPU.
+- Chemins relatifs au projet dans les métadonnées des benchmarks et masquage des chemins externes.
+
+Le déploiement GPU sous Ubuntu et la qualification à 30 utilisateurs restent à réaliser. Voir les [notes de version](docs/release-notes-v1.0.0.md).
 
 ## Étapes intégrées
 
@@ -20,3 +23,4 @@
 | 7 | Serveur MCP stdio et lectures GitHub | [PR #10](https://github.com/farah-ben-harb/localvibecoding/pull/10) |
 | 8 | Exporteur, Prometheus, Grafana et alertes | [PR #12](https://github.com/farah-ben-harb/localvibecoding/pull/12) |
 | 9 | Charge progressive, résilience et restauration isolée | [PR #14](https://github.com/farah-ben-harb/localvibecoding/pull/14) |
+| 10 | CI hébergée, recette Windows et préparation de la livraison | [PR #16](https://github.com/farah-ben-harb/localvibecoding/pull/16) · [Recette](docs/final-validation.md) |

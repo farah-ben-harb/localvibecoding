@@ -17,4 +17,4 @@ La [pile Windows](architecture.md) associe LiteLLM, Ollama, PostgreSQL, OpenCode
 
 Le GPU de 2 Gio impose un recours important au CPU. Les mesures portent sur des requêtes courtes et un échantillon limité. Les processus du même compte peuvent atteindre les ports locaux. La protection des identités repose sur DPAPI et les restrictions de chaque client. Les permissions, les quotas et l’état des services font partie de la [matrice de traçabilité](requirements-traceability.md).
 
-Le [transfert GPU](gpu-deployment-guide.md) prévoit un environnement Ubuntu avec vLLM et une validation progressive jusqu’à 30 utilisateurs. Les objectifs de performance restent à confirmer. La version 1.0.0 attend l’accord de publication.
+La version 1.0.0 couvre le laboratoire Windows validé. Le [transfert GPU](gpu-deployment-guide.md) prévoit un environnement Ubuntu avec vLLM et une validation progressive jusqu’à 30 utilisateurs. Les objectifs de performance restent à confirmer.

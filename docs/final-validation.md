@@ -1,6 +1,6 @@
 # Recette finale Windows
 
-**Verdict** — La pile locale a passé la recette fonctionnelle. La version 1.0.0 reste en attente de validation. Le [protocole Ubuntu](gpu-deployment-guide.md) reste à exécuter sur un serveur autorisé.
+**Verdict** — La pile locale a passé la recette fonctionnelle et la version 1.0.0 a été validée pour Windows. Le [protocole Ubuntu](gpu-deployment-guide.md) reste à exécuter sur un serveur autorisé.
 
 Essais du 28 décembre 2026 sur Windows 11 x64, Core i7-1165G7, 24 Gio de RAM et NVIDIA MX350 2 Gio. Base Git `7a5ac6f` après fusion de la PR #14. Les essais ont été réalisés pendant le développement de la [phase 10](https://github.com/farah-ben-harb/localvibecoding/issues/15). Le profil de recette utilise Python 3.12.10, LiteLLM 1.115.0, Prisma 0.15.0, PostgreSQL 17.12, Ollama 0.40.25, MCP 2.3.0, OpenCode 2.6.3, Claude Code 2.1.358, Prometheus 3.17.0 et Grafana OSS 13.4.1.
 
@@ -52,4 +52,4 @@ Le nouvel audit n’a signalé aucune vulnérabilité connue dans les 151 paquet
 
 Bandit a signalé B104 sur la chaîne `0.0.0.0` du vérificateur de benchmark. La chaîne sert à rejeter cette adresse dans une réponse. Une exception locale B104 documente ce faux positif. Les deux B105 concernent le nom logique du coffre et une expression régulière de jeton GitHub, sans valeur d’accès. Les avertissements de faible gravité liés aux sous-processus et à la résolution de binaires par le chemin système restent à surveiller. Le contrôle bloquant porte sur les niveaux moyen et élevé. Aucun constat de ces niveaux n’est resté ouvert.
 
-La [matrice](requirements-traceability.md) distingue les preuves réelles, simulées et partielles. Les traces réseau sont échantillonnées. Les processus du même compte peuvent accéder aux services locaux. Le palier à quatre, les tests GPU à 30 utilisateurs et l’accès GitHub privé restent à qualifier. La [préparation de la version](release-notes-v1.0.0.md) ne vaut pas autorisation de publication.
+La [matrice](requirements-traceability.md) distingue les preuves réelles, simulées et partielles. Les traces réseau sont échantillonnées. Les processus du même compte peuvent accéder aux services locaux. Le palier à quatre, les tests GPU à 30 utilisateurs et l’accès GitHub privé restent à qualifier. Les [notes de version](release-notes-v1.0.0.md) précisent le périmètre de la livraison.

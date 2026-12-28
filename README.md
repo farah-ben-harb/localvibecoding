@@ -2,7 +2,7 @@
 
 Laboratoire Windows pour comparer des agents de programmation sur des modèles locaux. OpenCode et Claude Code utilisent LiteLLM avec des clés virtuelles distinctes. Ollama exécute Qwen3 à la demande. PostgreSQL conserve les identités et les compteurs. Le serveur MCP expose sept outils en lecture seule. Prometheus et Grafana suivent les services et le matériel.
 
-**Version 1.0.0 en préparation.** La [recette finale](docs/final-validation.md) couvre Windows 11. Le [guide GPU](docs/gpu-deployment-guide.md) décrit une qualification Ubuntu à venir. Les résultats disponibles concernent le poste local.
+**Version 1.0.0 — Laboratoire Windows validé.** La [recette finale](docs/final-validation.md) couvre Windows 11. Le [guide GPU](docs/gpu-deployment-guide.md) décrit le déploiement Ubuntu et la qualification à 30 utilisateurs qui restent à réaliser.
 
 ## Démarrage
 
