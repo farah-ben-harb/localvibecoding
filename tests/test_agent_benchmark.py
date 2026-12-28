@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from benchmarks.agents.benchmark_runner import counts, export, schedule
+from benchmarks.agents.benchmark_runner import MODEL, counts, export, remaining, schedule
 from benchmarks.agents.evaluator import TASKS, verdict
 from benchmarks.agents.fixture import handle
 from benchmarks.agents.summarize import summarize
@@ -27,6 +27,15 @@ class AgentBenchmarkTests(unittest.TestCase):
         self.assertEqual(len({(rep, case, agent) for rep, case, agent, _ in plan}), 48)
         self.assertEqual(plan[0][2], plan[17][2])
         self.assertNotEqual(plan[0][2], plan[16][2])
+
+    def test_resume_only_valid_prefix(self):
+        plan = list(schedule(False, 3))
+        rows = [dict(repetition=rep, case=case, agent=agent, thermal=thermal, model=MODEL, stop=None)
+                for rep, case, agent, thermal in plan[:43]]
+        self.assertEqual(remaining(plan, rows), plan[43:])
+        for invalid in (rows[::-1], rows[1:], [dict(rows[0], stop="route interdite")]):
+            with self.assertRaises(ValueError):
+                remaining(plan, invalid)
 
     def test_write_and_read(self):
         for case in ("generate", "fix", "refactor", "read"):

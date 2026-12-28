@@ -137,25 +137,45 @@ def export(rows, folder):
             writer.writerow({k: json.dumps(v) if isinstance(v, list) else v for k, v in row.items()})
 
 
+def remaining(plan, rows):
+    """Reprendre uniquement un préfixe exact du plan, sans rejouer les essais."""
+    completed = [(r["repetition"], r["case"], r["agent"], r["thermal"]) for r in rows]
+    if not rows or completed != plan[:len(rows)] or any(
+            r["model"] != MODEL or r["stop"] == "route interdite" for r in rows):
+        raise ValueError("Série incompatible")
+    return plan[len(rows):]
+
+
 def main():
     parser = argparse.ArgumentParser()
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--pilot", action="store_true")
     mode.add_argument("--rounds", type=int, choices=[1, 2, 3])
+    parser.add_argument("--resume", action="store_true", help="Continuer la campagne interrompue")
     args = parser.parse_args()
+    if args.resume and args.pilot:
+        parser.error("La reprise est réservée à la campagne à chaud")
     if ctypes.windll.shell32.IsUserAnAdmin():
         raise PermissionError
     folder = RESULTS / ("pilot" if args.pilot else "campaign")
-    if folder.exists():
+    if folder.exists() and not args.resume:
         folder = RESULTS / (folder.name + "-" + uuid.uuid4().hex[:8])
-    folder.mkdir(parents=True, exist_ok=False)
     print("Résultats", folder.name, flush=True)
     rows = []
     with exclusive_run():
         if model_state():
             raise RuntimeError("Démarrer avec Ollama sans modèle chargé")
+        plan = list(schedule(args.pilot, args.rounds))
+        if args.resume:
+            rows = json.loads((folder / "results.json").read_text(encoding="utf-8"))
+            plan = remaining(plan, rows)
+            if not plan:
+                raise ValueError("Campagne déjà terminée")
+            print("Reprise après", len(rows), "essais", flush=True)
+        else:
+            folder.mkdir(parents=True, exist_ok=False)
         try:
-            for repetition, case, agent, target in schedule(args.pilot, args.rounds):
+            for repetition, case, agent, target in plan:
                 if memory() < 2048:
                     raise MemoryError
                 with temporary_key(agent, "phase6") as alias:
