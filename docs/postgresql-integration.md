@@ -2,13 +2,13 @@
 
 ## Installation initiale
 
-Utiliser PowerShell 7 et un compte Windows standard. Les prérequis sont Python 3.10 x64, uv, Node.js, Ollama et un volume D: NTFS. Le [README](../README.md) décrit le venv. Vérifier la disponibilité du port 5432 et l’absence du dossier cible. Le script installe les [binaires EDB distribués via PostgreSQL](https://www.postgresql.org/download/windows/) en version 17.12. Il vérifie l’empreinte de l’archive et réserve le dossier au compte courant, à SYSTEM et aux administrateurs.
+Utiliser PowerShell 7 et un compte Windows standard. Les prérequis sont Python 3.12 x64, uv, Node.js, Ollama et un volume D: NTFS. Le [README](../README.md) décrit le venv. Vérifier la disponibilité du port 5432 et l’absence du dossier cible. Le script installe les [binaires EDB distribués via PostgreSQL](https://www.postgresql.org/download/windows/) en version 17.12. Il vérifie l’empreinte de l’archive et réserve le dossier au compte courant, à SYSTEM et aux administrateurs.
 
 ```powershell
 .\scripts\Install-PostgreSQL.ps1
-.venv\Scripts\python.exe scripts/postgresql.py init
-.venv\Scripts\python.exe scripts/postgresql.py migrate
-.venv\Scripts\python.exe scripts/postgresql.py check
+.venv312\Scripts\python.exe scripts/postgresql.py init
+.venv312\Scripts\python.exe scripts/postgresql.py migrate
+.venv312\Scripts\python.exe scripts/postgresql.py check
 ```
 
 `init` crée le cluster et le démarre. Le mot de passe de l’administrateur transite par un canal nommé local. Le script crée `litellm_app` et la base `litellm`. Les fichiers résident dans `D:\localvibecoding-lab` avec les sous-dossiers `pgsql`, `data` et `backups`. Le serveur utilise 128 Mio de mémoire partagée, 30 connexions au maximum et des sommes de contrôle.
@@ -24,11 +24,11 @@ Sous Windows, le watchdog de LiteLLM 1.115.0 appelle `os.kill(pid, 0)`. La [docu
 ## Démarrage et arrêt
 
 ```powershell
-.venv\Scripts\python.exe scripts/postgresql.py start
+.venv312\Scripts\python.exe scripts/postgresql.py start
 .\scripts\Start-LiteLLM.ps1
 .\scripts\Test-LiteLLM.ps1 --full
 .\scripts\Stop-LiteLLM.ps1
-.venv\Scripts\python.exe scripts/postgresql.py stop
+.venv312\Scripts\python.exe scripts/postgresql.py stop
 ```
 
 Le proxy exige Ollama actif. L’arrêt du serveur PostgreSQL attend les connexions restantes avec le mode `smart`. En cas de délai dépassé, vérifier les clients ouverts. Les deux services s’exécutent sous le compte utilisateur.
@@ -36,7 +36,7 @@ Le proxy exige Ollama actif. L’arrêt du serveur PostgreSQL attend les connexi
 ## Sauvegarde et récupération
 
 ```powershell
-.venv\Scripts\python.exe scripts/postgresql.py backup
+.venv312\Scripts\python.exe scripts/postgresql.py backup
 ```
 
 Le script exécute `pg_dump -Fc` et lit le catalogue avec `pg_restore --list`. Conserver l’archive et une sauvegarde protégée des fichiers DPAPI séparément. La sauvegarde logique contient les données de la base, y compris les identifiants hachés et les métadonnées. Elle ne contient pas les rôles globaux. Le compte Windows et son profil DPAPI sont nécessaires pour déchiffrer les secrets existants.
@@ -44,9 +44,9 @@ Le script exécute `pg_dump -Fc` et lit le catalogue avec `pg_restore --list`. C
 Pour une récupération, arrêter le proxy et conserver le cluster d’origine. Préparer un cluster neuf isolé avec les mêmes rôles et une base vide via `init`, avant toute migration. Copier l’archive de confiance dans `backups`. Remplacer le nom d’exemple par celui de l’archive.
 
 ```powershell
-.venv\Scripts\python.exe scripts/postgresql.py restore litellm-AAAAMMJJ-HHMMSS.dump
-.venv\Scripts\python.exe scripts/postgresql.py check
-.venv\Scripts\python.exe scripts/postgresql.py usage
+.venv312\Scripts\python.exe scripts/postgresql.py restore litellm-AAAAMMJJ-HHMMSS.dump
+.venv312\Scripts\python.exe scripts/postgresql.py check
+.venv312\Scripts\python.exe scripts/postgresql.py usage
 ```
 
 Le script refuse une base contenant des tables publiques. [pg_restore](https://www.postgresql.org/docs/17/app-pgrestore.html) utilise une transaction unique, avec arrêt sur erreur et restauration sous le propriétaire applicatif. Vérifier les clés et les compteurs avant remise en service. Si le profil DPAPI est perdu, recréer les identités et révoquer les anciennes. Une restauration peut réactiver des clés révoquées depuis la sauvegarde. Comparer les identités avant de rouvrir l’accès.

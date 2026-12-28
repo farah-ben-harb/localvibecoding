@@ -12,10 +12,10 @@ Les tests utilisent uniquement des identités temporaires et des données fictiv
 ## IAM et accès locaux
 
 ```powershell
-.venv\Scripts\python.exe scripts\postgresql.py check
+.venv312\Scripts\python.exe scripts\postgresql.py check
 .\scripts\Test-Monitoring.ps1
-.venv\Scripts\python.exe scripts\load_iam.py
-.venv\Scripts\python.exe scripts\mcp_check.py
+.venv312\Scripts\python.exe scripts\load_iam.py
+.venv312\Scripts\python.exe scripts\mcp_check.py
 ```
 
 - [ ] Attendre les refus 401 sans clé et avec clé invalide. Vérifier 403 pour l’alias interdit et 401 pour les routes de création, suppression et modification de clés avec une clé virtuelle.
@@ -29,6 +29,6 @@ Les tests utilisent uniquement des identités temporaires et des données fictiv
 - [ ] Vérifier que les fichiers DPAPI temporaires et les clés `phase9-` ont disparu. En cas d’interruption, conserver les copies chiffrées jusqu’à confirmation de la révocation.
 - [ ] Vérifier les profils permanents via la liste des modèles. Contrôler la configuration standard, l’arrêt des instances de test, la mémoire et l’état initial des services.
 - [ ] Contrôler les fichiers suivis, les journaux, les sorties des modèles et les artefacts. Rechercher les secrets connus et les motifs de jetons sans afficher les valeurs. Relire le diff et vérifier les empreintes des fichiers publiés.
-- [ ] Exécuter `git diff --cached --check`, `uv pip check --python .venv\Scripts\python.exe` et la suite de tests avant chaque commit. Garder les archives PostgreSQL et les fichiers d’audit hors Git.
+- [ ] Exécuter `git diff --cached --check`, `uv pip check --python .venv312\Scripts\python.exe` et la suite de tests avant chaque commit. Garder les archives PostgreSQL et les fichiers d’audit hors Git.
 
 Le contrôle par motifs est partiel. Les restrictions d’accès locales ne constituent pas une isolation entre processus du même utilisateur. Les données de production, la base active et les services tiers restent hors du périmètre des simulations.

@@ -1,8 +1,6 @@
-$ErrorActionPreference = 'Stop'
-$root = Split-Path $PSScriptRoot -Parent
-$python = Join-Path $root '.venv\Scripts\python.exe'
+. "$PSScriptRoot\Stack.Common.ps1"
 $service = Join-Path $PSScriptRoot 'gateway.py'
-if (!(Test-Path $python)) { throw 'Environnement .venv absent.' }
+if (!(Test-Path $python)) { throw 'Environnement .venv312 absent.' }
 & $python -X utf8 (Join-Path $PSScriptRoot 'postgresql.py') check
 if ($LASTEXITCODE -ne 0) { throw 'Vérifier PostgreSQL et les migrations.' }
 if (Get-NetTCPConnection -LocalPort 4000 -State Listen -ErrorAction SilentlyContinue) {

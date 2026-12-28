@@ -68,3 +68,9 @@ Les interfaces de Prometheus et de l’exporteur restent accessibles aux process
 Utiliser une clé virtuelle éphémère par utilisateur. Réserver la clé maître au provisionnement et à la révocation. Interdire les identifiants dans les arguments, résultats et journaux. Le proxy valide le type des options de streaming et limite les options autorisées à `include_usage`. Les contrôles de quotas volontaires se déroulent séparément des mesures de capacité.
 
 Limiter les pannes au laboratoire et vérifier l’absence de clients tiers. Garder les instantanés PostgreSQL dans le répertoire protégé sur D:. La restauration de test utilise uniquement un cluster neuf. La [liste de contrôle](../docs/hardening-checklist.md) et la [procédure](../docs/resilience-testing.md) précisent les conditions d’arrêt et de reprise.
+
+## Profil de phase 10
+
+Utiliser le profil `.venv312` et le [verrou Windows](../config/requirements-windows.lock) pour la pile. L’audit du profil historique Python 3.10 a signalé des vulnérabilités dans `filelock` et `dnspython`. Le [rapport de recette](../docs/final-validation.md) décrit les corrections et les limites.
+
+Les workflows GitHub Actions utilisent des runners hébergés avec lecture seule du contenu, actions épinglées et identifiants de checkout non persistants. Les tests emploient des fixtures. Aucun secret du laboratoire n’est transmis. Les rapports de CI sont conservés sept jours. Toute publication d’une version nécessite une validation explicite.

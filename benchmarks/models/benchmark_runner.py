@@ -54,6 +54,15 @@ class PromptCase:
     validator: str
 
 
+def metadata_path(path: Path) -> str:
+    """Keep local account names and external directories out of published results."""
+    project = Path(__file__).resolve().parents[2]
+    try:
+        return path.resolve().relative_to(project).as_posix()
+    except ValueError:
+        return "<external>"
+
+
 def load_prompt_cases(path: Path) -> list[PromptCase]:
     data = json.loads(path.read_text(encoding="utf-8"))
     return [PromptCase(**item) for item in data]
@@ -132,7 +141,7 @@ def validate_response(case: PromptCase, response: str) -> tuple[bool, str]:
             "port": "11434" in text,
             "listen_state": ("Listen" in text or "listen" in text or "Success" in text or "success" in text),
             "localhost_scope": ("localhost" in text.lower() or "127.0.0.1" in text or "Get-NetTCPConnection" in text),
-            "no_public_bind": "0.0.0.0" not in text,
+            "no_public_bind": "0.0.0.0" not in text,  # nosec B104
         }
     else:
         return False, f"unknown_validator:{case.validator}"
@@ -617,8 +626,8 @@ def run_benchmark(args: argparse.Namespace) -> tuple[list[dict[str, Any]], list[
         "ended_at": ended_at,
         "base_url": args.base_url,
         "models": list(models),
-        "prompts_file": str(prompt_path),
-        "output_dir": str(output_dir),
+        "prompts_file": metadata_path(prompt_path),
+        "output_dir": metadata_path(output_dir),
         "repetitions": args.repetitions,
         "timeout_seconds": args.timeout,
         "min_free_memory_gib": args.min_free_memory_gib,

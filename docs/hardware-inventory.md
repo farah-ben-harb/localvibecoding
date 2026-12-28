@@ -29,7 +29,7 @@ Inventaire réalisé pendant la phase 1, sur le PC local Windows. Les valeurs so
 | Ollama | 0.40.25 |
 | Modèles Ollama présents | `qwen3:1.7b` (1,4 GB), `qwen3:4b` (2,5 GB) |
 | OpenCode | 2.6.3 |
-| GitHub CLI | 2.104.0 ; compte `farah-ben-harb` connecté, compte actif |
+| GitHub CLI | 2.104.0, authentification vérifiée |
 
 ## Interprétation et limites
 

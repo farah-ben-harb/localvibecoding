@@ -6,6 +6,7 @@ from benchmarks.models.benchmark_runner import (
     OllamaAPIError,
     OllamaClient,
     PromptCase,
+    metadata_path,
     ns_to_seconds,
     percentile,
     safe_rate,
@@ -28,6 +29,11 @@ class FakeResponse:
 
 
 class BenchmarkRunnerTests(unittest.TestCase):
+    def test_metadata_paths_exclude_local_directories(self):
+        project = Path(__file__).resolve().parents[1]
+        self.assertEqual(metadata_path(project / "benchmarks" / "models"), "benchmarks/models")
+        self.assertEqual(metadata_path(project.parent / "private"), "<external>")
+
     def test_nanoseconds_and_rates(self):
         self.assertEqual(ns_to_seconds(1_000_000_000), 1.0)
         self.assertIsNone(ns_to_seconds(None))

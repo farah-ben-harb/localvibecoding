@@ -17,7 +17,7 @@ Les listes utilisent une seule page, avec `state` parmi `open`, `closed` ou `all
 La commande suivante vérifie les cinq routes après la découverte des sept outils. Elle n’affiche que les statuts et durées.
 
 ```powershell
-.venv\Scripts\python.exe scripts/mcp_check.py --github --issue 9 --pr 8
+.venv312\Scripts\python.exe scripts/mcp_check.py --github --issue 9 --pr 8
 ```
 
 ## Accès privé facultatif
@@ -27,8 +27,8 @@ Si le dépôt devient privé, la propriétaire doit créer un jeton personnel à
 Dans un terminal interactif local, saisir le jeton uniquement à l’invite masquée. La copie chiffrée est stockée sous `.gateway/mcp-github.secret` avec DPAPI. Le client privé est activé explicitement. Les lanceurs d’agents utilisent le mode public. Un jeton manquant ou invalide bloque l’accès privé sans repli.
 
 ```powershell
-.venv\Scripts\python.exe scripts/mcp_token.py store
-.venv\Scripts\python.exe scripts/mcp_check.py --private --issue 9 --pr 8
+.venv312\Scripts\python.exe scripts/mcp_token.py store
+.venv312\Scripts\python.exe scripts/mcp_check.py --private --issue 9 --pr 8
 ```
 
 ## Révocation
@@ -38,9 +38,9 @@ Dans un terminal interactif local, saisir le jeton uniquement à l’invite masq
 3. Vérifier l’absence du fichier et le refus `credential_unavailable` en mode privé. Les lectures publiques restent possibles tant que le dépôt est public.
 
 ```powershell
-.venv\Scripts\python.exe scripts/mcp_token.py forget
+.venv312\Scripts\python.exe scripts/mcp_token.py forget
 Test-Path .gateway\mcp-github.secret
-.venv\Scripts\python.exe scripts/mcp_check.py --private
+.venv312\Scripts\python.exe scripts/mcp_check.py --private
 ```
 
 Un HTTP 401 indique un problème d’authentification. Un 403 peut signaler un refus de permission ou une limite. Un 404 peut correspondre à un objet absent ou inaccessible. En cas de 429, arrêter les essais et attendre la réinitialisation du quota. Le client ne réessaie pas automatiquement. [Dépannage de l’API REST](https://docs.github.com/en/rest/using-the-rest-api/troubleshooting-the-rest-api)

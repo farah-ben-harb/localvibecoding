@@ -9,7 +9,15 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-from benchmark_runner import PromptCase, load_prompt_cases, normalize_response_text, validate_response, write_csv, write_report
+from benchmark_runner import (
+    PromptCase,
+    load_prompt_cases,
+    metadata_path,
+    normalize_response_text,
+    validate_response,
+    write_csv,
+    write_report,
+)
 
 
 def read_rows(path: Path, cases: dict[str, PromptCase]) -> list[dict[str, object]]:
@@ -72,11 +80,11 @@ def main() -> int:
         "run_type": "combined_sequential_runs",
         "created_at": datetime.now().astimezone().isoformat(timespec="seconds"),
         "models": ["qwen3:1.7b", "qwen3:4b"],
-        "prompts_file": str(args.prompts.resolve()),
-        "output_dir": str(args.output_dir.resolve()),
+        "prompts_file": metadata_path(args.prompts),
+        "output_dir": metadata_path(args.output_dir),
         "repetitions": 3,
         "request_parameters": first_metadata.get("request_parameters", {}),
-        "source_runs": [str(args.first_run.resolve()), str(args.second_run.resolve())],
+        "source_runs": [metadata_path(args.first_run), metadata_path(args.second_run)],
         "rows_written": len(rows),
         "api_errors": sum(not bool(row["api_success"]) for row in rows),
         "quality_successes": sum(bool(row["success"]) for row in rows),
