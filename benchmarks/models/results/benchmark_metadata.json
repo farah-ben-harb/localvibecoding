@@ -5,8 +5,8 @@
     "qwen3:1.7b",
     "qwen3:4b"
   ],
-  "prompts_file": "C:\\Users\\Farah\\Documents\\Codex\\2026-12-24\\mission-1-initialisation-du-projet-phase\\localvibecoding-lab\\benchmarks\\models\\prompts.json",
-  "output_dir": "C:\\Users\\Farah\\Documents\\Codex\\2026-12-24\\mission-1-initialisation-du-projet-phase\\localvibecoding-lab\\benchmarks\\models\\results",
+  "prompts_file": "benchmarks/models/prompts.json",
+  "output_dir": "benchmarks/models/results",
   "repetitions": 3,
   "request_parameters": {
     "temperature": 0.0,
