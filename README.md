@@ -87,14 +87,3 @@ uv pip check --python .venv312\Scripts\python.exe
 
 [GitHub Actions](.github/workflows/ci.yml) runs the full suite on Windows and the portable subset on Ubuntu using fixtures and mocks. It also checks PowerShell scripts, Prometheus rules, configuration files, Python code, dependencies, and secrets. The [local acceptance report](docs/final-validation.md) covers live services, agent calls, key revocation, and recovery after restart.
 
-## Documentation
-
-| Topic | Guides |
-| --- | --- |
-| Setup and operations | [Installation](docs/installation-guide.md) · [Usage](docs/user-guide.md) · [Runbook](docs/operations-runbook.md) · [Recovery](docs/resilience-testing.md) |
-| Agent integration | [OpenCode](docs/agents/opencode.md) · [Claude Code](docs/agents/claude-code.md) · [MCP](docs/mcp-architecture.md) · [Troubleshooting](docs/agents/troubleshooting.md) |
-| Security and monitoring | [Virtual keys](docs/iam-and-virtual-keys.md) · [Hardening](docs/hardening-checklist.md) · [Metrics](docs/monitoring-metrics.md) · [Alerts](docs/alerting-runbook.md) |
-| Reproducing experiments | [Models](benchmarks/models/README.md) · [Agents](benchmarks/agents/README.md) · [Load testing](benchmarks/load/README.md) · [GPU qualification](docs/gpu-qualification-plan.md) |
-| Project history | [Project summary](docs/project-summary.md) · [Requirements and evidence](docs/requirements-traceability.md) · [Changelog](CHANGELOG.md) · [Roadmap](docs/roadmap.md) · [Contribution rules](AGENTS.md) |
-
-The detailed guides and validation reports are in French.
