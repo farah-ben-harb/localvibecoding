@@ -1,58 +1,88 @@
 # LocalVibeCoding AI
 
-Laboratoire Windows pour comparer des agents de programmation sur des modèles locaux. OpenCode et Claude Code utilisent LiteLLM avec des clés virtuelles distinctes. Ollama exécute Qwen3 à la demande. PostgreSQL conserve les identités et les compteurs. Le serveur MCP expose sept outils en lecture seule. Prometheus et Grafana suivent les services et le matériel.
+[![Lab CI](https://github.com/farah-ben-harb/localvibecoding/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/farah-ben-harb/localvibecoding/actions/workflows/ci.yml)
+[Release v1.0.0](https://github.com/farah-ben-harb/localvibecoding/releases/tag/v1.0.0)
 
-**Version 1.0.0 — Laboratoire Windows validé.** La [recette finale](docs/final-validation.md) couvre Windows 11. Le [guide GPU](docs/gpu-deployment-guide.md) décrit le déploiement Ubuntu et la qualification à 30 utilisateurs qui restent à réaliser.
+**LocalVibeCoding AI is a Windows lab for running and comparing AI coding agents on a single PC.** OpenCode and Claude Code send requests to LiteLLM, which routes them to local Qwen3 models served by Ollama. The lab measures task success, response time, and system memory usage.
 
-## Démarrage
+The [Windows 11 setup](docs/final-validation.md) was validated on an Intel Core i7-1165G7 with 24 GiB of RAM and an NVIDIA MX350 with 2 GiB of VRAM. The [Ubuntu GPU deployment and 30-user load test](docs/gpu-deployment-guide.md) are planned.
 
-Suivre le [guide d’installation](docs/installation-guide.md) pour préparer Python 3.12.10, les modèles, la base et la supervision. Dans PowerShell 7.4 ou plus récent, depuis la racine du projet, lancer les commandes dans cet ordre. Le démarrage et le contrôle de base ne chargent aucun modèle.
+## Quick start
+
+For a first installation, follow the [Windows setup guide](docs/installation-guide.md). The validated setup uses PowerShell 7.4+, Python 3.12.10, uv, Git Bash, Node.js, Ollama, and PostgreSQL. Have both `qwen3:1.7b` and `qwen3:4b` available in Ollama. The startup scripts check for at least 3 GiB of free RAM.
+
+From the repository root in PowerShell, start the core services and check their health. These commands do not load a model.
 
 ```powershell
-.\scripts\Start-Stack.ps1
+.\scripts\Start-Stack.ps1 -Light
 .\scripts\Test-Stack.ps1
+```
+
+With both agent clients installed, run a streaming inference check and a real tool call from each agent. The test verifies that each agent returns the expected document revision.
+
+```powershell
+.\scripts\Test-Stack.ps1 -Inference -Agents
 .\scripts\Stop-Stack.ps1
 ```
 
-Ajouter `-Light` au démarrage pour omettre la supervision. Le [guide d’utilisation](docs/user-guide.md) présente les tests d’inférence, d’agents, de quotas et de lecture GitHub. Les essais réels demandent un lancement explicite.
+For the full stack, omit `-Light` to start Prometheus, Grafana, and the metrics exporter. The [user guide](docs/user-guide.md) covers GitHub reads, quota tests, and individual agent sessions.
 
-## Résultats
+## Architecture
 
-| Campagne | Résultat observé |
-|---|---|
-| [Modèles](benchmarks/models/results/benchmark_report.md) | Qwen3 1.7B atteint 15,75 tokens/s en médiane sur Ollama. Le 4B atteint 5,44 tokens/s. |
-| [Agents](docs/phase6-validation.md) | Sur 24 tâches chacun, OpenCode réussit 13 essais et Claude Code 14. |
-| [Charge](docs/phase9-validation.md) | À chaud, 10,68 tokens/s pour un utilisateur et 11,75 tokens/s au total pour deux. |
-| [Recette](docs/final-validation.md) | Les deux agents ont exécuté un appel MCP et restitué la révision attendue. Les trois tableaux de bord ont été vérifiés. |
+```mermaid
+flowchart LR
+    OC[OpenCode] -->|Chat Completions| GW[LiteLLM]
+    CC[Claude Code] -->|Messages| GW
+    GW -->|Local inference| O[Ollama / Qwen3]
+    GW -->|Keys and usage| DB[(PostgreSQL)]
+    OC -->|stdio| MCP[Read-only MCP server]
+    CC -->|stdio| MCP
+    MCP --> Docs[Approved documents]
+    MCP -.->|Optional HTTPS| GH[GitHub REST API]
+    GW --> Exporter[Metrics exporter]
+    MCP --> Exporter
+    Prometheus -->|Scrape| Exporter
+    Grafana -->|PromQL| Prometheus
+```
 
-Les essais de charge utilisent une tâche répétée et incluent l’attente dans la durée. Les chiffres du banc de modèles mesurent la génération du moteur. [Graphiques](benchmarks/load/results/comparison.png) · [CSV](benchmarks/load/results/results.csv) · [JSON](benchmarks/load/results/results.json)
+- **Inference.** The default OpenCode profile uses Qwen3 1.7B. Claude Code uses Qwen3 4B. The agent benchmark uses 1.7B for both clients to keep the model constant.
+- **Access control.** Each agent has a virtual key with model restrictions and request and token quotas. PostgreSQL stores usage records. Windows DPAPI protects local secrets.
+- **Tools.** The Model Context Protocol (MCP) server exposes seven read-only tools. Two read approved project documents. Five retrieve repository, issue, and pull request metadata from GitHub.
+- **Monitoring.** Prometheus collects service and resource metrics. Grafana displays three dashboards. Six alert rules track service health and resource pressure.
 
-## Documentation
+Services listen on `127.0.0.1`. Inference stays local. Optional GitHub reads require an internet connection. See the [architecture and ports](docs/architecture.md) and [security policy](security/SECURITY.md).
 
-- [Architecture et ports](docs/architecture.md) · [Présentation du projet](docs/project-summary.md) · [Matrice de traçabilité](docs/requirements-traceability.md)
-- [Installation](docs/installation-guide.md) · [Utilisation](docs/user-guide.md) · [Exploitation](docs/operations-runbook.md)
-- [IAM](docs/iam-and-virtual-keys.md) · [MCP](docs/mcp-architecture.md) · [Sécurité](security/SECURITY.md) · [Contrôles](docs/hardening-checklist.md)
-- [Supervision](docs/observability-architecture.md) · [Métriques](docs/monitoring-metrics.md) · [Alertes](docs/alerting-runbook.md) · [Résilience](docs/resilience-testing.md)
-- [Méthode de charge](docs/load-testing-methodology.md) · [Qualification GPU](docs/gpu-qualification-plan.md) · [Feuille de route](docs/roadmap.md)
-- [Historique](CHANGELOG.md) · [Notes de version](docs/release-notes-v1.0.0.md) · [Règles de contribution](AGENTS.md)
+## Benchmark results
 
-## Vérification
+| Experiment | Observed result |
+| --- | --- |
+| [Model generation](benchmarks/models/results/benchmark_report.md) | Median output speed was **15.75 tokens/s** for Qwen3 1.7B and **5.44 tokens/s** for Qwen3 4B across 12 runs per model. |
+| [Agent tasks](docs/phase6-validation.md) | OpenCode passed **13 of 24** attempts and Claude Code passed **14 of 24**. Each agent ran eight tasks three times. |
+| [Concurrent requests](docs/phase9-validation.md) | All 15 warm requests passed. Aggregate throughput rose from **10.68 tokens/s** with one user to **11.75 tokens/s** with two. Each of the two users averaged 5.87 tokens/s. |
+
+The model benchmark measures generation time inside Ollama. The load test repeats one prompt and includes queueing and request overhead. The four-user test was suspended before it began because less than 4 GiB of RAM was available. The one-task difference between agents is too small to establish a general ranking.
+
+[Agent comparison](benchmarks/agents/results/campaign/comparison.png) · [Load chart](benchmarks/load/results/comparison.png) · [Raw load data (CSV)](benchmarks/load/results/results.csv) · [Load data (JSON)](benchmarks/load/results/results.json)
+
+## Tests and verification
+
+Run the unit tests from the project root after preparing the locked Python environment.
 
 ```powershell
 uv pip check --python .venv312\Scripts\python.exe
 .venv312\Scripts\python.exe -m unittest discover -s tests
 ```
 
-Le [workflow Lab CI](.github/workflows/ci.yml) exécute les tests portables sur Ubuntu et la suite Windows sur des runners GitHub hébergés. Il vérifie les configurations, les règles Prometheus, la syntaxe PowerShell, les secrets et les dépendances. Les rapports restent disponibles sept jours. La préparation d’une archive de revue est facultative et ne publie aucune release.
+[GitHub Actions](.github/workflows/ci.yml) runs the full suite on Windows and the portable subset on Ubuntu using fixtures and mocks. It also checks PowerShell scripts, Prometheus rules, configuration files, Python code, dependencies, and secrets. The [local acceptance report](docs/final-validation.md) covers live services, agent calls, key revocation, and recovery after restart.
 
-## Répertoires
+## Documentation
 
-- `scripts/` · Démarrage, arrêt, contrôle et exercices locaux.
-- `config/` · Versions verrouillées, passerelle et profils agents.
-- `benchmarks/` · Scénarios, mesures historiques et graphiques.
-- `mcp_servers/` · Outils locaux et lectures GitHub autorisées.
-- `monitoring/` · Exporteur, règles, provisioning et tableaux de bord.
-- `tests/` · Tests automatisés et données fictives.
-- `docs/`, `security/` et `.github/` · Documentation, politique de sécurité et CI.
+| Topic | Guides |
+| --- | --- |
+| Setup and operations | [Installation](docs/installation-guide.md) · [Usage](docs/user-guide.md) · [Runbook](docs/operations-runbook.md) · [Recovery](docs/resilience-testing.md) |
+| Agent integration | [OpenCode](docs/agents/opencode.md) · [Claude Code](docs/agents/claude-code.md) · [MCP](docs/mcp-architecture.md) · [Troubleshooting](docs/agents/troubleshooting.md) |
+| Security and monitoring | [Virtual keys](docs/iam-and-virtual-keys.md) · [Hardening](docs/hardening-checklist.md) · [Metrics](docs/monitoring-metrics.md) · [Alerts](docs/alerting-runbook.md) |
+| Reproducing experiments | [Models](benchmarks/models/README.md) · [Agents](benchmarks/agents/README.md) · [Load testing](benchmarks/load/README.md) · [GPU qualification](docs/gpu-qualification-plan.md) |
+| Project history | [Project summary](docs/project-summary.md) · [Requirements and evidence](docs/requirements-traceability.md) · [Changelog](CHANGELOG.md) · [Roadmap](docs/roadmap.md) · [Contribution rules](AGENTS.md) |
 
-Les secrets DPAPI, journaux de session, caches et environnements Python restent hors Git. Les services écoutent uniquement sur la boucle locale.
+The detailed guides and validation reports are in French.
