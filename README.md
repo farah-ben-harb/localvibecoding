@@ -3,13 +3,21 @@
 [![Lab CI](https://github.com/farah-ben-harb/localvibecoding/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/farah-ben-harb/localvibecoding/actions/workflows/ci.yml)
 [Release v1.0.0](https://github.com/farah-ben-harb/localvibecoding/releases/tag/v1.0.0)
 
-**LocalVibeCoding AI is a Windows lab for running and comparing AI coding agents on a single PC.** OpenCode and Claude Code send requests to LiteLLM, which routes them to local Qwen3 models served by Ollama. The lab measures task success, response time, and system memory usage.
+**Run two coding agents on the same local model and see which tasks each one solves.**
 
-The [Windows 11 setup](docs/final-validation.md) was validated on an Intel Core i7-1165G7 with 24 GiB of RAM and an NVIDIA MX350 with 2 GiB of VRAM. The [Ubuntu GPU deployment and 30-user load test](docs/gpu-deployment-guide.md) are planned.
+LocalVibeCoding AI runs OpenCode and Claude Code on your own hardware. Both agents use LiteLLM to reach Qwen3 models served by Ollama. For each task, the agents start in separate workspaces with identical input files and tool permissions. An [independent evaluator](benchmarks/agents/evaluator.py) checks the files, tool calls, and final answers.
+
+[Quick start](#quick-start) · [Architecture](#architecture) · [Benchmark results](#benchmark-results) · [Documentation](#documentation)
+
+## What the benchmarks reveal
+
+With Qwen3 1.7B, both agents wrote a correct Python function on all three attempts. When asked to read a file and predict the function’s output, Claude Code passed **3 out of 3** attempts and OpenCode passed **0 out of 3**. Across all eight tasks, the agents finished just one success apart.
+
+The [task breakdown](docs/phase6-validation.md) shows where each agent succeeded. You can also inspect the [48 individual attempts](benchmarks/agents/results/campaign/results.csv) and [reproduce the comparison](benchmarks/agents/README.md).
 
 ## Quick start
 
-For a first installation, follow the [Windows setup guide](docs/installation-guide.md). The validated setup uses PowerShell 7.4+, Python 3.12.10, uv, Git Bash, Node.js, Ollama, and PostgreSQL. Have both `qwen3:1.7b` and `qwen3:4b` available in Ollama. The startup scripts check for at least 3 GiB of free RAM.
+Follow the [installation guide](docs/installation-guide.md) to set up PowerShell 7.4+, Python 3.12.10, uv, Git Bash, Node.js, Ollama, and PostgreSQL. Make sure Ollama has both `qwen3:1.7b` and `qwen3:4b` available. The startup scripts check for at least 3 GiB of free RAM.
 
 From the repository root in PowerShell, start the core services and check their health. These commands do not load a model.
 
@@ -18,7 +26,7 @@ From the repository root in PowerShell, start the core services and check their 
 .\scripts\Test-Stack.ps1
 ```
 
-With both agent clients installed, run a streaming inference check and a real tool call from each agent. The test verifies that each agent returns the expected document revision.
+With both agent clients installed, run a streaming inference check. Each agent then calls the `get_project_summary` tool and returns the revision of an approved document. The test checks the returned revision against the expected value.
 
 ```powershell
 .\scripts\Test-Stack.ps1 -Inference -Agents
@@ -45,7 +53,7 @@ flowchart LR
     Grafana -->|PromQL| Prometheus
 ```
 
-- **Inference.** The default OpenCode profile uses Qwen3 1.7B. Claude Code uses Qwen3 4B. The agent benchmark uses 1.7B for both clients to keep the model constant.
+- **Inference.** The default OpenCode profile uses Qwen3 1.7B. Claude Code uses Qwen3 4B. The benchmark and the agent checks use 1.7B for both clients.
 - **Access control.** Each agent has a virtual key with model restrictions and request and token quotas. PostgreSQL stores usage records. Windows DPAPI protects local secrets.
 - **Tools.** The Model Context Protocol (MCP) server exposes seven read-only tools. Two read approved project documents. Five retrieve repository, issue, and pull request metadata from GitHub.
 - **Monitoring.** Prometheus collects service and resource metrics. Grafana displays three dashboards. Six alert rules track service health and resource pressure.
@@ -58,11 +66,15 @@ Services listen on `127.0.0.1`. Inference stays local. Optional GitHub reads req
 | --- | --- |
 | [Model generation](benchmarks/models/results/benchmark_report.md) | Median output speed was **15.75 tokens/s** for Qwen3 1.7B and **5.44 tokens/s** for Qwen3 4B across 12 runs per model. |
 | [Agent tasks](docs/phase6-validation.md) | OpenCode passed **13 of 24** attempts and Claude Code passed **14 of 24**. Each agent ran eight tasks three times. |
-| [Concurrent requests](docs/phase9-validation.md) | All 15 warm requests passed. Aggregate throughput rose from **10.68 tokens/s** with one user to **11.75 tokens/s** with two. Each of the two users averaged 5.87 tokens/s. |
+| [Concurrent requests](docs/phase9-validation.md) | All 15 requests passed after warm-up. Total throughput rose from **10.68 tokens/s** with one user to **11.75 tokens/s** with two. Each of the two users averaged **5.87 tokens/s**. |
 
-The model benchmark measures generation time inside Ollama. The load test repeats one prompt and includes queueing and request overhead. The four-user test was suspended before it began because less than 4 GiB of RAM was available. The one-task difference between agents is too small to establish a general ranking.
+**What changes with a second user?** Total throughput increased by about 10%, while throughput per user fell by 45%. Median time to the first visible response fragment rose from 0.17 to 3.28 seconds. The load test repeated one prompt and included queueing and request overhead. The model benchmark measured generation inside Ollama.
 
 [Agent comparison](benchmarks/agents/results/campaign/comparison.png) · [Load chart](benchmarks/load/results/comparison.png) · [Raw load data (CSV)](benchmarks/load/results/results.csv) · [Load data (JSON)](benchmarks/load/results/results.json)
+
+### Test environment and limits
+
+The [validated setup](docs/final-validation.md) ran on Windows 11 with an Intel Core i7-1165G7, 24 GiB of RAM, and an NVIDIA MX350 with 2 GiB of VRAM. Three attempts per task give a limited picture of agent performance. The four-user test was suspended before it began because less than 4 GiB of RAM was available. The [Ubuntu GPU deployment and 30-user load test](docs/gpu-deployment-guide.md) are planned.
 
 ## Tests and verification
 
