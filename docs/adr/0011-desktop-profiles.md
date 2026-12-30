@@ -1,4 +1,4 @@
-# ADR 0010 — Rôle des clients et séparation des profils Desktop
+# ADR 0011 — Rôle des clients et séparation des profils Desktop
 
 Décision validée pour le laboratoire. [Issue #25](https://github.com/farah-ben-harb/localvibecoding/issues/25) · [Qualification Desktop](../agents/claude-desktop.md) · [Comparaison des agents](../phase6-validation.md)
 

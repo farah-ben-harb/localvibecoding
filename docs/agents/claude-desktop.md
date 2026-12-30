@@ -2,7 +2,7 @@
 
 Qualification du 30 décembre 2026 sur la révision `66fc7f4`. Claude Desktop 20.10192.1, Windows 11, Intel i7-1165G7, 24 Gio de RAM, NVIDIA MX350 de 2 Gio, LiteLLM 1.115.0 et Ollama. Le modèle chargé était `qwen3:1.7b` avec 4 096 tokens de contexte. Les mesures proviennent d’une session interactive distincte des campagnes de phase 6.
 
-**Chat texte validé. Code partiellement validé.** La boucle MCP en lecture seule a abouti dans Desktop. Deux essais de lecture de fichier ont échoué. Le [choix des clients](../adr/0010-desktop-profiles.md) conserve Claude Code CLI pour le travail agentique et OpenCode comme alternative.
+**Chat texte validé. Code partiellement validé.** La boucle MCP en lecture seule a abouti dans Desktop. Deux essais de lecture de fichier ont échoué. Le [choix des clients](../adr/0011-desktop-profiles.md) conserve Claude Code CLI pour le travail agentique et OpenCode comme alternative.
 
 ## Routage et état final
 

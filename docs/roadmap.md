@@ -102,7 +102,7 @@
 
 ## Qualification des clients et transfert GPU
 
-[Issue #25](https://github.com/farah-ben-harb/localvibecoding/issues/25) · [Décision sur les clients](adr/0010-desktop-profiles.md)
+[Issue #25](https://github.com/farah-ben-harb/localvibecoding/issues/25) · [Décision sur les clients](adr/0011-desktop-profiles.md)
 
 - [x] Documenter les [essais Desktop](agents/claude-desktop.md), le chat local et le cycle MCP en lecture seule.
 - [x] Conserver Claude Code CLI comme agent principal, OpenCode comme alternative et Desktop pour le chat.
