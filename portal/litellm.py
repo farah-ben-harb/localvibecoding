@@ -154,6 +154,14 @@ class LiteLLMClient:
             or row.get("user_role") != ROLE
             or row.get("teams") != []
             or row.get("user_email")
+            or not isinstance(row.get("models"), list)
+            or not row["models"]
+            or any(model not in MODELS for model in row["models"])
+            or len(set(row["models"])) != len(row["models"])
+            or type(row.get("rpm_limit")) is not int
+            or row["rpm_limit"] <= 0
+            or type(row.get("tpm_limit")) is not int
+            or row["tpm_limit"] <= 0
         ):
             raise Uncertain
         return row
@@ -237,11 +245,12 @@ class LiteLLMClient:
                 raise Uncertain
 
     def _lookup(self, owner, alias):
+        uid = identity(owner)
         rows = self._list({"key_alias": checked_alias(alias)})
         if not rows:
             return None
         row = rows[0]
-        if len(rows) != 1 or row.get("user_id") != identity(owner):
+        if len(rows) != 1 or row.get("user_id") != uid:
             raise Uncertain
         return row
 
@@ -286,8 +295,11 @@ class LiteLLMClient:
             or not matches(row, expected)
             or expiry(row) != expiry(result)
             or row.get("token") != digest(secret)
-            or row.get("blocked") is True
-            or row.get("auto_rotate") is True
+            or (row.get("blocked") is not False and row.get("blocked") is not None)
+            or row.get("auto_rotate") is not False
+            or row.get("allowed_routes") != ["llm_api_routes"]
+            or row.get("budget_fallbacks")
+            or row.get("aliases")
         ):
             raise Uncertain
         return secret, expiry(row)
@@ -304,7 +316,8 @@ class LiteLLMClient:
         if (
             not row
             or expiry(row) <= time.time()
-            or row.get("blocked") is True
+            or (row.get("blocked") is not False and row.get("blocked") is not None)
+            or row.get("allowed_routes") != ["llm_api_routes"]
             or row.get("key_type") != "llm_api"
         ):
             raise Uncertain

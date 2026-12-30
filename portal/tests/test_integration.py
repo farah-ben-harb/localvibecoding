@@ -9,6 +9,7 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from unittest.mock import patch
 
 import httpx
 from fastapi.testclient import TestClient
@@ -49,6 +50,14 @@ class IntegrationTests(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.store = Store(Path(directory.name) / "test.sqlite3")
         shutil.copyfile(self.fixture.path, self.store.path)
+        # Même une erreur de câblage ne doit pas ouvrir une connexion réseau.
+        guard = patch.object(
+            httpx.HTTPTransport,
+            "handle_request",
+            side_effect=AssertionError("Réseau interdit"),
+        )
+        guard.start()
+        self.addCleanup(guard.stop)
         self.proxy = Proxy()
         self.credential = secrets.token_urlsafe(32)
         self.gateway = LiteLLMClient(
@@ -158,6 +167,10 @@ class IntegrationTests(unittest.TestCase):
             self.assertIsNone(
                 db.execute("SELECT 1 FROM sqlite_master WHERE name='issued'").fetchone()
             )
+
+    def test_network_mode_rejects_plaintext_portal(self):
+        with self.assertRaises(ValueError):
+            create_app(self.store, gateway=LiteLLMClient(self.credential))
 
     def test_one_key_for_both_agents_and_student_isolation(self):
         result = self.post()

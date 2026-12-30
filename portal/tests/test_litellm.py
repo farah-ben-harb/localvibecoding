@@ -77,6 +77,7 @@ class Proxy:
                 "expires": datetime.fromtimestamp(expiry, UTC).isoformat(),
                 "token": digest(self.secret),
                 "blocked": False,
+                "allowed_routes": ["llm_api_routes"],
             }
             self.keys[data["key_alias"]] = row
             return httpx.Response(
@@ -166,6 +167,15 @@ class ClientTests(unittest.TestCase):
         with self.assertRaises(Uncertain):
             self.client.sync_identity({**self.user, "models": []})
         self.assertEqual(sum(c[0] == "POST" for c in self.proxy.calls), 1)
+
+    def test_incomplete_user_is_not_updated(self):
+        self.client.sync_identity(self.user, provision=True)
+        for field in ("models", "rpm_limit", "tpm_limit"):
+            value = self.proxy.users[self.uid].pop(field)
+            with self.assertRaises(Uncertain):
+                self.client.sync_identity(self.user)
+            self.proxy.users[self.uid][field] = value
+        self.assertFalse(any(c[1] == "/user/update" for c in self.proxy.calls))
 
     def test_create_and_verify_revoke(self):
         secret, expires = self.client.issue(
