@@ -21,6 +21,7 @@ from .cluster import Abort
 PORT = 46379
 HOST = "127.0.0.1"
 MARKER = "trial:coordination"
+READY = "trial:validated-run"
 USER = "coordination"
 
 
@@ -97,6 +98,8 @@ def connection(ca, password=None):
         port=PORT,
         username=USER if password else None,
         password=password,
+        protocol=2,
+        driver_info=None,
         ssl=True,
         ssl_cert_reqs="required",
         ssl_check_hostname=True,
@@ -109,8 +112,12 @@ def connection(ca, password=None):
 
 def probe(client, marker):
     try:
-        return client.get(MARKER) == marker.encode()
-    except (redis.RedisError, OSError):
+        run_id = client.info("server")["run_id"]
+        return (
+            client.get(MARKER) == marker.encode()
+            and client.get(READY) == run_id.encode()
+        )
+    except (redis.RedisError, OSError, KeyError):
         return False
 
 
@@ -124,6 +131,7 @@ class Coordination:
         trial.channels.secrets.extend([self.password, self.marker])
         self.ca = self.root / "ca.crt"
         self.server = None
+        self.expected_entries = None
         self.log = self.root / "redis.log"
         self.client = connection(self.ca, self.password)
         tls_files(self.root)
@@ -180,7 +188,7 @@ class Coordination:
             raise Abort("connexion Redis")
         if not recover:
             self.client.set(MARKER, self.marker, nx=True)
-        if not probe(self.client, self.marker):
+        if self.client.get(MARKER) != self.marker.encode():
             raise Abort("marqueur Redis absent")
         info = self.client.info("persistence")
         if info["aof_enabled"] != 1 or info["aof_last_write_status"] != "ok":
@@ -189,8 +197,21 @@ class Coordination:
             raise Abort("politique Redis")
         if recover:
             errors = self.client.info("errorstats")
-            if errors.get("errorstat_NOPERM") or errors.get("errorstat_ERR"):
+            if (
+                errors.get("errorstat_NOPERM")
+                or b"aof-loading-client" in self.log.read_bytes().lower()
+            ):
                 raise Abort("relecture AOF incomplète")
+            count = self.client.dbsize()
+            self.trial.record("Entrées restaurées avant admission", count)
+            if count != self.expected_entries:
+                raise Abort("nombre d’entrées après relecture")
+            if probe(self.client, self.marker):
+                raise Abort("activation prématurée")
+            self.trial.record("Ancienne autorisation de reprise rejetée", 1)
+        self.client.set(READY, self.client.info("server")["run_id"])
+        if not probe(self.client, self.marker):
+            raise Abort("coordination indisponible")
         self.trial.record("Redis TLS et AOF" if not recover else "Redis restauré", 1)
         if not recover:
             self.verify_security()
@@ -277,6 +298,8 @@ class Coordination:
             raise Abort("coordination Redis inactive")
 
     def stop(self, *, crash=False):
+        if crash:
+            self.expected_entries = self.client.dbsize()
         self.client.close()
         if self.server is None:
             return

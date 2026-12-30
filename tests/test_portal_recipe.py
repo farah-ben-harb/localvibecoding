@@ -199,10 +199,19 @@ class RecipeBoundaryTests(unittest.TestCase):
 
     def test_admission_fails_when_coordination_cannot_be_verified(self):
         marker = secrets.token_urlsafe(24)
-        self.assertTrue(probe(SimpleNamespace(get=lambda _: marker.encode()), marker))
-        self.assertFalse(probe(SimpleNamespace(get=lambda _: None), marker))
+        client = SimpleNamespace(
+            info=lambda _: {"run_id": "current"},
+            get=lambda key: (
+                marker.encode() if key == "trial:coordination" else b"current"
+            ),
+        )
+        self.assertTrue(probe(client, marker))
+        client.info = lambda _: {"run_id": "restarted"}
+        self.assertFalse(probe(client, marker))
+        client.get = lambda _: None
+        self.assertFalse(probe(client, marker))
         with patch(
-            "scripts.portal_recipe.coordination.redis.Redis.get", side_effect=OSError
+            "scripts.portal_recipe.coordination.redis.Redis.info", side_effect=OSError
         ):
             from scripts.portal_recipe.coordination import connection
 
