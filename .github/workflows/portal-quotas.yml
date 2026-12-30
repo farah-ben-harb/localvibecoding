@@ -1,0 +1,118 @@
+name: Portal quota qualification
+
+on:
+  push:
+    branches: [feat/portal-litellm-integration]
+    paths:
+      - .github/workflows/portal-quotas.yml
+      - scripts/portal_recipe/**
+      - portal/**
+      - config/requirements-windows.lock
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: portal-quotas-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  qualify:
+    if: github.ref == 'refs/heads/feat/portal-litellm-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      PYTHONUTF8: '1'
+      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+      PRISMA_HIDE_UPDATE_MESSAGE: '1'
+      CHECKPOINT_DISABLE: '1'
+      PRISMA_CLI_QUERY_ENGINE_TYPE: binary
+      PRISMA_CLIENT_ENGINE_TYPE: binary
+      PRISMA_GENERATE_SKIP_AUTOINSTALL: 'true'
+      PRISMA_BINARY_CACHE_DIR: ${{ github.workspace }}/artifacts/prisma
+      npm_config_audit: 'false'
+      npm_config_fund: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.10'
+      - name: Check Linux and resources before provisioning
+        shell: bash
+        run: |
+          test "$(uname -m)" = x86_64
+          test "$(id -u)" != 0
+          test "$(lsb_release -rs)" = 24.04
+          /usr/lib/postgresql/16/bin/initdb --version
+          /usr/lib/postgresql/16/bin/pg_ctl --version
+          node --version
+          python --version
+          python - <<'PY'
+          import shutil
+          from pathlib import Path
+          memory = int(next(line.split()[1] for line in Path("/proc/meminfo").read_text().splitlines() if line.startswith("MemAvailable:"))) // 1024
+          disk = shutil.disk_usage(".").free // 2**20
+          print(f"Available memory {memory} MiB, disk {disk} MiB")
+          if memory < 4096 or disk < 4096:
+              raise SystemExit("Insufficient resources")
+          PY
+      - name: Install hash-verified Python dependencies
+        shell: bash
+        run: |
+          python -m venv .venv312
+          python - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+          lock = Path("config/requirements-windows.lock").read_text()
+          linux, removed = re.subn(r"^pywin32==[^\n]+(?:\n    --hash=[^\n]+)+", "", lock, flags=re.M)
+          if removed != 1:
+              raise SystemExit("Unexpected platform lock")
+          (Path(os.environ["RUNNER_TEMP"]) / "requirements-linux.txt").write_text(linux)
+          PY
+          .venv312/bin/python -m pip install --only-binary=:all: --require-hashes -r "$RUNNER_TEMP/requirements-linux.txt"
+          .venv312/bin/python -m pip check
+          .venv312/bin/python -m unittest discover tests -p test_portal_recipe.py
+      - name: Prepare Prisma without starting any service
+        shell: bash
+        env:
+          npm_config_cache: ${{ runner.temp }}/npm
+        run: |
+          mkdir -p artifacts
+          source .venv312/bin/activate
+          python -m prisma generate --schema .venv312/lib/python3.12/site-packages/litellm_proxy_extras/schema.prisma
+          test -x "$PRISMA_BINARY_CACHE_DIR/node_modules/prisma/query-engine-debian-openssl-3.0.x"
+          python -c "from scripts.portal_recipe.cluster import Guard, check_ports; check_ports(); guard = Guard(); print('Available MiB', guard.check() // 2**20); guard.close()"
+      - name: Run isolated quota qualification
+        shell: bash
+        run: |
+          umask 077
+          timeout --signal=TERM --kill-after=90s 600s .venv312/bin/python -m scripts.portal_recipe.trial --quotas
+      - name: Verify cleanup and publish summary
+        if: always()
+        shell: bash
+        run: |
+          if [[ -f "$RUNNER_TEMP/portal-report/report.md" ]]; then
+            cat "$RUNNER_TEMP/portal-report/report.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [[ -x .venv312/bin/python ]]; then
+            .venv312/bin/python - <<'PY'
+          from pathlib import Path
+          from scripts.portal_recipe.cluster import check_ports
+          check_ports()
+          if any(p.is_dir() for p in Path("artifacts").glob("portal-trial-*")):
+              raise SystemExit("Residual trial directory")
+          PY
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: portal-quotas-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/portal-report/report.md
+            ${{ runner.temp }}/portal-report/trace.json
+          if-no-files-found: warn
+          retention-days: 7
