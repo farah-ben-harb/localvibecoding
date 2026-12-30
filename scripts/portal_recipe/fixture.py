@@ -11,6 +11,7 @@ from starlette.responses import JSONResponse, Response
 from portal.store import MODELS
 
 CHAT = "/v1/chat/completions"
+RESPONSES = "/v1/responses"
 MESSAGES = "/v1/messages"
 ROUTES = {("POST", CHAT), ("POST", MESSAGES)}
 BACKENDS = dict(zip(MODELS, ("fixture-small", "fixture-large"), strict=True))
@@ -48,6 +49,7 @@ class Fixture:
         self.guard = guard
         self.calls = []
         self.rejections = []
+        self.routes = []
         self.hold = threading.Event()
         self.entered = threading.Event()
 
@@ -56,7 +58,11 @@ class Fixture:
         auth = request.headers.getlist("authorization")
         if self.guard.low.is_set():
             return Response(status_code=503)
-        if request.method != "POST" or request.url.path != CHAT or request.url.query:
+        if (
+            request.method != "POST"
+            or request.url.path not in (CHAT, RESPONSES)
+            or request.url.query
+        ):
             self.rejections.append("route")
             return Response(status_code=403)
         if len(auth) != 1 or not hmac.compare_digest(
@@ -70,9 +76,12 @@ class Fixture:
         except (ValueError, KeyError, TypeError):
             return Response(status_code=400)
         if model not in BACKENDS.values() or payload.get("stream"):
-            self.rejections.append("modèle" if model not in BACKENDS.values() else "stream")
+            self.rejections.append(
+                "modèle" if model not in BACKENDS.values() else "stream"
+            )
             return Response(status_code=403)
         self.calls[-1] = model
+        self.routes.append(request.url.path)
         if self.hold.is_set():
             self.entered.set()
             end = time.monotonic() + 6
@@ -80,6 +89,36 @@ class Fixture:
                 if self.guard.low.is_set() or time.monotonic() >= end:
                     return Response(status_code=503)
                 await asyncio.sleep(0.02)
+        if request.url.path == RESPONSES:
+            return JSONResponse(
+                {
+                    "id": f"resp_fixture_{len(self.calls)}",
+                    "object": "response",
+                    "created_at": int(time.time()),
+                    "status": "completed",
+                    "model": model,
+                    "output": [
+                        {
+                            "id": "msg_fixture",
+                            "type": "message",
+                            "role": "assistant",
+                            "status": "completed",
+                            "content": [
+                                {
+                                    "type": "output_text",
+                                    "text": "fixture",
+                                    "annotations": [],
+                                }
+                            ],
+                        }
+                    ],
+                    "usage": {
+                        "input_tokens": USAGE["prompt_tokens"],
+                        "output_tokens": USAGE["completion_tokens"],
+                        "total_tokens": USAGE["total_tokens"],
+                    },
+                }
+            )
         return JSONResponse(
             {
                 "id": f"chatcmpl-fixture-{len(self.calls)}",

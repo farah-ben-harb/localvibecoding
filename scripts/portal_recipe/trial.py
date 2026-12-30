@@ -300,6 +300,10 @@ class Trial:
             self.record(
                 "Requêtes de génération reçues", len(self.channels.fixture.calls)
             )
+            for path in sorted(set(self.channels.fixture.routes)):
+                self.record(
+                    "Fournisseur " + path, self.channels.fixture.routes.count(path)
+                )
             for reason in self.channels.fixture.rejections:
                 self.record("Refus fournisseur", reason)
         self.record("Appels au fournisseur", self.channels.provider_requests)

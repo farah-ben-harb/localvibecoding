@@ -15,7 +15,7 @@ from starlette.testclient import TestClient
 
 from scripts.portal_recipe.channels import Channels
 from scripts.portal_recipe.cluster import MINIMUM, Abort, Guard
-from scripts.portal_recipe.fixture import CHAT, MESSAGES, Fixture, prompt
+from scripts.portal_recipe.fixture import CHAT, MESSAGES, RESPONSES, Fixture, prompt
 from scripts.portal_recipe.proxy import permitted
 from scripts.portal_recipe.quotas import call, totals_match
 from scripts.portal_recipe.report import publish
@@ -101,6 +101,12 @@ class RecipeBoundaryTests(unittest.TestCase):
         self.assertEqual(result.status_code, 200)
         self.assertEqual(result.json()["usage"]["total_tokens"], 32)
         self.assertEqual(self.channel.fixture.calls, [None, "fixture-small"])
+        result = provider.post(
+            RESPONSES, json={"model": "fixture-small", "input": "fixture"}
+        )
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.json()["usage"]["total_tokens"], 32)
+        self.assertEqual(agent.post(RESPONSES, json=body).status_code, 403)
 
     def test_inference_requires_explicit_proxy_mode_and_proof(self):
         proof = secrets.token_bytes(32)
@@ -151,11 +157,17 @@ class RecipeBoundaryTests(unittest.TestCase):
     def test_ci_report_excludes_secrets_and_raw_responses(self):
         value = secrets.token_urlsafe(24)
         result = {
-            "status": "échec", "phase": "statistiques", "initial_mib": 12000,
-            "minimum_mib": 9000, "steps": [["Clés résiduelles", 0]],
+            "status": "échec",
+            "phase": "statistiques",
+            "initial_mib": 12000,
+            "minimum_mib": 9000,
+            "steps": [["Clés résiduelles", 0]],
         }
-        with tempfile.TemporaryDirectory() as folder, patch.dict(
-            os.environ, RUNNER_TEMP=folder, GITHUB_SHA="0" * 40, GITHUB_RUN_ID="1"
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.dict(
+                os.environ, RUNNER_TEMP=folder, GITHUB_SHA="0" * 40, GITHUB_RUN_ID="1"
+            ),
         ):
             with self.assertRaises(Abort):
                 publish({**result, "steps": [["Erreur", value]]}, [value])
