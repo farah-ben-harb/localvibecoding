@@ -52,6 +52,18 @@ jobs:
         run: python -m pip check
       - name: Run unit tests with fixtures
         run: python .github/ci/tests.py ${{ matrix.suite }} reports
+      - name: Test the portal in an isolated environment
+        shell: bash
+        run: |
+          python -m venv "$RUNNER_TEMP/portal"
+          portal_python="$RUNNER_TEMP/portal/bin/python"
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            portal_python="$RUNNER_TEMP/portal/Scripts/python.exe"
+          fi
+          "$portal_python" -m pip install --only-binary=:all: --require-hashes -r portal/requirements.lock
+          "$portal_python" -m pip check
+          "$portal_python" -m unittest discover portal/tests
+          node --check portal/web/portal.js
       - name: Parse PowerShell scripts
         if: runner.os == 'Windows'
         shell: pwsh
@@ -83,6 +95,8 @@ jobs:
         run: |
           python -m compileall -q scripts benchmarks mcp_servers monitoring tests .github/ci
           python .github/ci/validate.py
+          python -m compileall -q portal
+          ruff check portal
           ruff check --select E9,F scripts benchmarks mcp_servers monitoring tests .github/ci
       - name: Verify and extract official binaries
         shell: bash
@@ -113,11 +127,13 @@ jobs:
           fi
           "$RUNNER_TEMP/gitleaks" git --no-banner --redact=100 --log-opts="$range" .
       - name: Bandit
-        run: bandit -q -r scripts benchmarks mcp_servers monitoring .github/ci -ll
+        run: |
+          bandit -q -r scripts benchmarks mcp_servers monitoring .github/ci -ll
+          bandit -q -r portal -x portal/tests -ll
       - name: Audit locked dependencies
         run: |
           mkdir -p reports
-          for lock in config/requirements-windows.lock .github/ci/*.lock; do
+          for lock in config/requirements-windows.lock .github/ci/*.lock portal/requirements.lock; do
             pip-audit --disable-pip --require-hashes --progress-spinner off -r "$lock" -f json -o "reports/$(basename "$lock").json"
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
