@@ -74,3 +74,7 @@ Limiter les pannes au laboratoire et vérifier l’absence de clients tiers. Gar
 Utiliser le profil `.venv312` et le [verrou Windows](../config/requirements-windows.lock) pour la pile. L’audit du profil historique Python 3.10 a signalé des vulnérabilités dans `filelock` et `dnspython`. Le [rapport de recette](../docs/final-validation.md) décrit les corrections et les limites.
 
 Les workflows GitHub Actions utilisent des runners hébergés avec lecture seule du contenu, actions épinglées et identifiants de checkout non persistants. Les tests emploient des fixtures. Aucun secret du laboratoire n’est transmis. Les rapports de CI sont conservés sept jours. Toute publication d’une version nécessite une validation explicite.
+
+## Portail Self-Service AI
+
+Le [modèle de menace](../docs/portal-threat-model.md) et le [rapport de validation](../docs/portal-validation.md) couvrent le périmètre simulé. Réserver la base SQLite à un compte local de confiance. Les identités et secrets du laboratoire restent hors du portail. Toute ouverture réseau, intégration SSO ou connexion réelle à LiteLLM nécessite une autorisation distincte.

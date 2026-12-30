@@ -84,3 +84,18 @@
 - [x] Préparer le [transfert GPU](gpu-deployment-guide.md) et les [notes de version](release-notes-v1.0.0.md).
 - [x] Obtenir la validation de la recette Windows et l’autorisation de publier la version 1.0.0 après les contrôles finaux.
 - [ ] Qualifier le serveur GPU après autorisation.
+
+## Phase 11 — Portail Self-Service AI
+
+[Issue #21](https://github.com/farah-ben-harb/localvibecoding/issues/21) · [Guide](portal-guide.md) · [Validation](portal-validation.md)
+
+- [x] 11.1 Architecture, diagrammes, modèle de menace et environnement autonome.
+- [x] 11.2 Authentification de démonstration, rôles, sessions et contrat OIDC.
+- [x] 11.3 Catalogue filtré et résultats historiques.
+- [x] 11.4 Cycle de vie des clés, quotas par identité et reprise.
+- [x] 11.5 Assistant Claude Code et OpenCode avec test simulé.
+- [x] 11.6 Tableaux de bord, administration et audit.
+- [x] 11.7 Tests sur données fictives et intégration des contrôles CI.
+- [x] 11.8 Documentation de la démonstration et protocole de recette.
+- [ ] Après accord, qualifier les API de consommation, les quotas par identité et les clients réels.
+- [ ] Après autorisation institutionnelle, intégrer OIDC et PostgreSQL dédié.
