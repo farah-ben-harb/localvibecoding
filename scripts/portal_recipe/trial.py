@@ -1,0 +1,348 @@
+"""Recette Windows à la demande. Aucune route d'inférence, aucun service du laboratoire."""
+
+import json
+import logging
+import secrets
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+import httpx
+
+from portal.app import create_app
+from portal.keys import recover_after_restart
+from portal.litellm import LiteLLMClient
+from portal.store import MODELS, Store, add_user
+
+from .channels import PORTAL, PROXY, Channels, Service, certificate
+from .cluster import ROOT, Abort, Cluster, Guard, check_ports, listeners
+
+CONFIG = """model_list:
+  - model_name: local-qwen-1.7b
+    litellm_params:
+      model: openai/fixture-small
+      api_base: http://127.0.0.1:11436/v1
+      api_key: os.environ/TRIAL_PROVIDER
+  - model_name: local-qwen-4b
+    litellm_params:
+      model: openai/fixture-large
+      api_base: http://127.0.0.1:11436/v1
+      api_key: os.environ/TRIAL_PROVIDER
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  background_health_checks: false
+  disable_spend_logs: false
+  disable_error_logs: true
+  store_model_in_db: false
+litellm_settings:
+  telemetry: false
+  turn_off_message_logging: true
+  redact_user_api_key_info: true
+  num_retries: 0
+  request_timeout: 15
+"""
+
+
+def private_directory(root):
+    import win32api
+    import win32con
+    import win32security
+
+    token = win32security.OpenProcessToken(
+        win32api.GetCurrentProcess(), win32con.TOKEN_QUERY
+    )
+    sid = win32security.GetTokenInformation(token, win32security.TokenUser)[0]
+    acl = win32security.ACL()
+    acl.AddAccessAllowedAceEx(win32security.ACL_REVISION, 3, 0x1F01FF, sid)
+    win32security.SetNamedSecurityInfo(
+        str(root),
+        win32security.SE_FILE_OBJECT,
+        win32security.DACL_SECURITY_INFORMATION
+        | win32security.PROTECTED_DACL_SECURITY_INFORMATION,
+        None,
+        None,
+        acl,
+        None,
+    )
+
+
+class Trial:
+    def __init__(self, root, guard):
+        self.guard = guard
+        self.root = root
+        self.cluster = Cluster(root, guard)
+        self.proxy = None
+        self.services = []
+        self.portal = None
+        self.store = Store(root / "portal.sqlite3")
+        self.master = "sk-" + secrets.token_hex(32)
+        self.service = secrets.token_urlsafe(32)
+        self.proof = secrets.token_urlsafe(32)
+        self.provider = secrets.token_urlsafe(32)
+        self.salt = secrets.token_hex(32)
+        self.channels = Channels(guard, self.master, self.service, self.proof)
+        self.passwords = {
+            login: secrets.token_urlsafe(24) for login in ("admin", "alpha", "beta")
+        }
+        self.channels.secrets.extend(
+            [
+                self.provider,
+                self.salt,
+                self.cluster.password,
+                self.cluster.admin,
+                *self.passwords.values(),
+            ]
+        )
+        self.users = {}
+        self.clients = []
+        self.steps = []
+        self.phase = "préparation"
+        self.stop_file = root / "trial.stop"
+        self.config = root / "proxy.yaml"
+        self.config.write_text(CONFIG, encoding="utf-8")
+
+    def record(self, step, status):
+        self.steps.append([step, status])
+        print(step, status, flush=True)
+
+    def serve(self, app, port, tls=None):
+        service = Service(app, port, self.guard, tls)
+        self.services.append(service)
+        service.start()
+        return service
+
+    def start_proxy(self):
+        self.guard.check()
+        self.stop_file.unlink(missing_ok=True)
+        env = dict(
+            self.cluster.env,
+            CONFIG_FILE_PATH=str(self.config),
+            LITELLM_MASTER_KEY=self.master,
+            LITELLM_SALT_KEY=self.salt,
+            TRIAL_CHANNEL=self.proof,
+            TRIAL_STOP=str(self.stop_file),
+            TRIAL_PROVIDER=self.provider,
+        )
+        self.proxy = subprocess.Popen(
+            [sys.executable, "-m", "scripts.portal_recipe.proxy"],
+            cwd=ROOT,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        with httpx.Client(
+            base_url=PROXY,
+            trust_env=False,
+            timeout=1,
+            headers={"x-trial-channel": self.proof},
+        ) as client:
+            for _ in range(960):
+                self.guard.check()
+                if self.proxy.poll() is not None:
+                    raise Abort("arrêt du proxy")
+                try:
+                    if client.get("/health/liveliness").status_code == 200:
+                        self.record("LiteLLM 4101", 200)
+                        return
+                except httpx.TransportError:
+                    pass
+                time.sleep(0.25)
+        raise Abort("démarrage du proxy")
+
+    def stop_proxy(self):
+        if self.proxy is not None and self.proxy.poll() is None:
+            self.stop_file.touch()
+            try:
+                self.proxy.wait(timeout=25)
+            except subprocess.TimeoutExpired:
+                self.proxy.kill()
+                self.proxy.wait(timeout=10)
+                raise Abort("délai d’arrêt du proxy")
+        self.proxy = None
+
+    def start_portal(self):
+        self.guard.check()
+        self.gateway = LiteLLMClient(self.service, ca_file=self.public)
+        app = create_app(self.store, origin=PORTAL, gateway=self.gateway)
+        recover_after_restart(self.store)
+        self.portal = self.serve(app, 8766, self.tls)
+        self.record("Portail 8766", 200)
+
+    def start(self):
+        self.phase = "cluster"
+        self.cluster.setup()
+        self.record("PostgreSQL 55433", "démarré")
+        self.phase = "migrations"
+        self.record("Migrations", self.cluster.migrate())
+        self.phase = "canaux"
+        self.guard.check()
+        self.public, self.tls = certificate(self.root)
+        self.serve(self.channels.provider, 11436)
+        self.start_proxy()
+        self.serve(self.channels.admin, 4102, self.tls)
+        self.serve(self.channels.agents, 4103)
+        self.store.initialize("litellm")
+        with self.store.transaction() as db:
+            for login, password in self.passwords.items():
+                self.guard.check()
+                role = "admin" if login == "admin" else "student"
+                models = {"admin": (), "alpha": MODELS, "beta": MODELS[:1]}[login]
+                self.users[login] = add_user(db, login, login, role, password, models)
+        self.start_portal()
+        self.check_listeners()
+
+    def check_listeners(self):
+        observed = listeners()
+        expected = {55433, 4101, 4102, 4103, 8766, 11436}
+        if {p for _, p, _ in observed} != expected or any(
+            ip != "127.0.0.1" for ip, _, _ in observed
+        ):
+            raise Abort("interfaces de recette")
+        self.record("Écoutes locales vérifiées", len(observed))
+
+    def restart(self):
+        self.phase = "redémarrage"
+        self.portal.stop()
+        self.stop_proxy()
+        self.cluster.stop()
+        self.guard.check()
+        self.cluster.start()
+        self.start_proxy()
+        self.start_portal()
+        self.check_listeners()
+
+    def cleanup_keys(self):
+        if (
+            not hasattr(self, "gateway")
+            or not self.proxy
+            or self.proxy.poll() is not None
+        ):
+            return
+        with self.store.transaction() as db:
+            reserved = db.execute("SELECT 1 FROM keys LIMIT 1").fetchone()
+        if not reserved:
+            self.record("Aucune émission", 0)
+            return
+        from portal.litellm import identity
+
+        for login in ("alpha", "beta"):
+            if login not in self.users:
+                continue
+            owner = self.users[login]
+            rows = self.gateway._list({"user_id": identity(owner)})
+            for row in rows:
+                alias = row.get("key_alias")
+                with self.store.transaction() as db:
+                    local = db.execute(
+                        "SELECT 1 FROM keys WHERE alias=? AND owner=?", (alias, owner)
+                    ).fetchone()
+                if not local:
+                    raise Abort("alias de recette non reconnu")
+                self.gateway.revoke(owner, alias)
+                self.record("Révocation de nettoyage", 200)
+            if self.gateway._list({"user_id": identity(owner)}):
+                raise Abort("clé résiduelle")
+        self.record("Clés résiduelles", 0)
+
+    def close(self):
+        errors = []
+        for step, action in [
+            ("portail", self.portal.stop if self.portal else None),
+            ("révocation", self.cleanup_keys if not self.guard.low.is_set() else None),
+            ("clients", self.close_clients),
+            *(("canal", service.stop) for service in reversed(self.services)),
+            ("proxy", self.stop_proxy),
+            ("cluster", self.cluster.stop),
+        ]:
+            if action is None:
+                continue
+            try:
+                action()
+            except Exception as exc:  # noqa: BLE001 - garantir la clôture après une erreur externe
+                errors.append(step)
+                self.record("Échec arrêt " + step, type(exc).__name__)
+        if self.guard.low.is_set():
+            errors.append("RAM")
+            self.record("Seuil mémoire franchi", 1)
+        self.record("Appels au fournisseur", self.channels.provider_requests)
+        self.record("Ports encore ouverts", len(listeners()))
+        self.record("Requêtes refusées du fournisseur", self.channels.provider_denied)
+        if errors or listeners() or self.channels.provider_denied:
+            raise Abort("clôture incomplète")
+
+    def close_clients(self):
+        for client in self.clients:
+            client.close()
+
+    def check_secrets(self):
+        values = [value.encode() for value in self.channels.secrets]
+        for path in (self.cluster.log, self.store.path, self.config):
+            if path.exists() and any(value in path.read_bytes() for value in values):
+                raise Abort("secret persistant")
+        self.record("Secrets dans les journaux et la base portail", 0)
+
+    def report(self, status):
+        result = {
+            "status": status,
+            "phase": self.phase,
+            "minimum_mib": self.guard.minimum // 1024**2,
+            "steps": self.steps,
+            "events": self.channels.events,
+            "key_checks": self.channels.key_checks,
+            "generation_checks": self.channels.generation_checks,
+        }
+        content = json.dumps(result, indent=2, ensure_ascii=False)
+        if any(value in content for value in self.channels.secrets):
+            raise Abort("rapport non expurgé")
+        target = ROOT / "artifacts" / (self.root.name + ".json")
+        target.write_text(content, encoding="utf-8")
+        print("Rapport", target.name, flush=True)
+
+
+def main():
+    if sys.platform != "win32" or Path(sys.prefix).resolve() != ROOT / ".venv312":
+        raise Abort("environnement Windows dédié requis")
+    logging.disable(logging.CRITICAL)
+    check_ports()
+    guard = Guard()
+    print("RAM initiale MiB", guard.check() // 1024**2, flush=True)
+    try:
+        with tempfile.TemporaryDirectory(
+            prefix="portal-trial-", dir=ROOT / "artifacts"
+        ) as folder:
+            root = Path(folder)
+            private_directory(root)
+            trial = Trial(root, guard)
+            status = "échec"
+            try:
+                trial.start()
+                from .checks import exercise
+
+                exercise(trial)
+                status = "succès"
+            except Exception as exc:  # noqa: BLE001 - expurger les erreurs externes et garantir la clôture
+                trial.record("Interruption " + trial.phase, type(exc).__name__)
+                if isinstance(exc, Abort):
+                    trial.record("Contrôle", str(exc))
+            finally:
+                try:
+                    trial.close()
+                    trial.check_secrets()
+                except Exception as exc:  # noqa: BLE001 - expurger les erreurs externes et garantir la clôture
+                    status = "échec"
+                    trial.record("Clôture", type(exc).__name__)
+                trial.report(status)
+            return 0 if status == "succès" else 1
+    finally:
+        guard.close()
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception as exc:  # noqa: BLE001 - expurger les erreurs externes et garantir la clôture
+        print("Erreur de recette", type(exc).__name__)
+        sys.exit(1)
