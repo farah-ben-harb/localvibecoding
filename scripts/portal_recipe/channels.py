@@ -312,10 +312,13 @@ class Channels:
                             else None,
                         ]
                     )
+            headers = {"Cache-Control": "no-store"}
+            if path in (MESSAGES, CHAT):
+                headers["x-trial-worker"] = str(port)
             if response.status_code != 200:
-                return await Response(status_code=response.status_code)(
-                    scope, receive, send
-                )
+                return await Response(
+                    status_code=response.status_code, headers=headers
+                )(scope, receive, send)
             payload = response.json()
             if path == "/key/list" and payload.get("keys"):
                 for entry in payload["keys"]:
@@ -367,8 +370,6 @@ class Channels:
                     return await Response(status_code=502)(scope, receive, send)
             if any(value.encode() in response.content for value in self.secrets[:3]):
                 raise Abort("secret administratif en réponse")
-            await JSONResponse(payload, headers={"Cache-Control": "no-store"})(
-                scope, receive, send
-            )
+            await JSONResponse(payload, headers=headers)(scope, receive, send)
         except (ValueError, httpx.HTTPError):
             await Response(status_code=502)(scope, receive, send)

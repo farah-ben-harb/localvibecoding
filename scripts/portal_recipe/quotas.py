@@ -54,7 +54,10 @@ def call(trial, agents, key, label, route, model, expected):
     received = len(trial.channels.fixture.calls) - before
     trial.record(label, [status, received])
     if trial.coordination:
-        trial.record("Worker " + label, trial.channels.dispatches[-1])
+        worker = int(response.headers["x-trial-worker"])
+        if worker not in trial.channels.worker_ports:
+            raise Abort("worker non reconnu")
+        trial.record("Worker " + label, worker)
         if status == 503 and trial.channels.events[-1][2] == 503:
             trial.record("Origine du refus", trial.channels.events[-1][-1])
     if received != int(status == 200):
@@ -85,6 +88,7 @@ def rotate(trial, agents, client, key, label):
 
 def concurrent(trial, agents, key):
     trial.phase = "concurrence"
+    before = len(trial.channels.dispatches)
     fixture = trial.channels.fixture
     fixture.hold.set()
     with ThreadPoolExecutor(max_workers=1) as pool:
@@ -101,6 +105,15 @@ def concurrent(trial, agents, key):
         finally:
             fixture.hold.clear()
         first.result()
+    if trial.coordination:
+        if set(trial.channels.dispatches[before:]) != set(trial.channels.worker_ports):
+            raise Abort("concurrence sur un seul worker")
+        if not any(
+            event[3] == "max_parallel_requests"
+            for event in trial.channels.events
+            if len(event) == 5
+        ):
+            raise Abort("motif de concurrence absent")
 
 
 def within(trial, start, label):
@@ -232,7 +245,7 @@ def exercise(trial):
     call(trial, agents, b, "Modèle interdit B", CHAT, MODELS[1], (401, 403))
     call(trial, agents, b, "Modèle interdit B Claude", MESSAGES, MODELS[1], (401, 403))
     trial.phase = "RPM et TPM"
-    while time.time() % 60 > 35:
+    while time.time() % 60 > 20:
         trial.guard.check()
         time.sleep(0.25)
     trial.minute = int(time.time() // 60)
@@ -257,8 +270,11 @@ def exercise(trial):
         trial.record("Blocage après rotation", [rpm, tpm])
     next_window(trial, start)
     start = time.monotonic()
-    concurrent(trial, agents, a)
     trial.phase = "redémarrage"
+    if trial.coordination:
+        call(trial, agents, a, "A nouvelle fenêtre 1", CHAT, MODELS[0], (200,))
+    else:
+        concurrent(trial, agents, a)
     call(trial, agents, a, "A nouvelle fenêtre 2", CHAT, MODELS[0], (200,))
     call(trial, agents, a, "A nouvelle fenêtre 3", CHAT, MODELS[0], (200,))
     call(trial, agents, a, "A avant redémarrage", CHAT, MODELS[0], (429,))
@@ -291,6 +307,7 @@ def exercise(trial):
         next_window(trial, start)
         call(trial, agents, a, "A après expiration", MESSAGES, MODELS[0], (200,))
         call(trial, agents, b, "B après expiration", CHAT, MODELS[0], (200,))
+        concurrent(trial, agents, a)
     statistics(
         trial,
         clients,
