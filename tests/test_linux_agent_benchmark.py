@@ -304,7 +304,7 @@ class ResourceTests(unittest.TestCase):
 
     def test_summary_requires_tool_evidence_and_redacts_results(self):
         with tempfile.TemporaryDirectory() as temp:
-            folder = Path(temp)
+            folder = Path(temp).resolve()
             work = folder / "workspace"
             work.mkdir()
             handle(work, "mcp", "get_number", {})
