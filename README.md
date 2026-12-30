@@ -80,7 +80,7 @@ The [validated setup](docs/final-validation.md) ran on Windows 11 with an Intel 
 
 The [local demo](docs/portal-guide.md) provides student and administrator dashboards, a model catalog, virtual key management and an agent setup wizard. It runs with SQLite and a simulated LiteLLM client. The catalog reads historical benchmark results. See the [architecture decision](docs/adr/0009-self-service-portal.md), [validation report](docs/portal-validation.md) and [approval-dependent acceptance protocol](docs/portal-acceptance.md).
 
-The [LiteLLM client](docs/portal-litellm-client.md) passed [offline validation](docs/portal-integration-validation.md) and [isolated administrative acceptance](docs/portal-admin-recipe-report.md) without inference. The [acceptance plan](docs/portal-integration-acceptance.md) covers the remaining quota checks.
+The [LiteLLM client](docs/portal-litellm-client.md) passed [offline validation](docs/portal-integration-validation.md) and [isolated administrative acceptance](docs/portal-admin-recipe-report.md) without inference. The [quota qualification report](docs/portal-quota-validation.md) records two stops at the memory threshold and the checks still pending.
 
 ## Tests and verification
 

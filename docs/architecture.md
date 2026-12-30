@@ -158,3 +158,7 @@ Prometheus conserve les séries de supervision sur une courte durée. Les benchm
 ## Phase 11 — Portail en démonstration
 
 Le portail FastAPI utilise la boucle locale sur le port 8765, un stockage SQLite autonome et un simulateur HTTP. L’[ADR 0009](adr/0009-self-service-portal.md) décrit le parcours étudiant et la cible d’intégration. Les clients conserveront leur accès direct à LiteLLM après qualification. Le [guide de déploiement](portal-deployment.md) présente les prérequis du mode partagé.
+
+## Phase 11 bis — Qualification isolée
+
+La [recette administrative](portal-admin-recipe-report.md) utilise des instances temporaires sur la boucle locale. Le [scénario de quotas](portal-quota-validation.md) ajoute sur option deux routes de test et un fournisseur déterministe. Les deux tentatives ont été interrompues au seuil mémoire avant émission des clés.

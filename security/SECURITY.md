@@ -77,4 +77,6 @@ Les workflows GitHub Actions utilisent des runners hébergés avec lecture seule
 
 ## Portail Self-Service AI
 
-Le [modèle de menace](../docs/portal-threat-model.md) et le [rapport de validation](../docs/portal-validation.md) couvrent le périmètre simulé. Réserver la base SQLite à un compte local de confiance. Les identités et secrets du laboratoire restent hors du portail. Toute ouverture réseau, intégration SSO ou connexion réelle à LiteLLM nécessite une autorisation distincte.
+Le [modèle de menace](../docs/portal-threat-model.md) et le [rapport de validation](../docs/portal-validation.md) couvrent le périmètre simulé. Réserver la base SQLite à un compte local de confiance. Les identités et secrets du laboratoire restent hors du portail. Toute ouverture réseau, intégration SSO ou connexion au gateway permanent nécessite une autorisation distincte.
+
+Le [protocole isolé](../docs/portal-integration-acceptance.md) limite les essais à la boucle locale. Le [scénario de quotas](../docs/portal-quota-validation.md) exige une option explicite, des secrets éphémères et un fournisseur déterministe. Toute insuffisance de mémoire interrompt la recette. La preuve du cumul des quotas après rotation conditionne l’ouverture partagée.

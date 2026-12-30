@@ -22,7 +22,7 @@ Les données de démonstration sont fictives. Un acteur qui contrôle le compte 
 | Confusion de compte ou élévation de privilège | Identité stable, rôle restreint, relecture des droits, isolation des agrégats | Qualifier les rôles et restrictions réels sur les deux protocoles |
 | Alias partagé ou réattribué | Correspondance exacte et contrôle du propriétaire avant suppression, puis relecture | Réserver les écritures au seul service de gestion |
 | Doublon ou réponse perdue | Réservation persistante, index unique, blocage après incident et relecture | Confirmer la fin des écritures tardives avant récupération |
-| Contournement du quota par rotation | Même identité, limites par utilisateur et par clé, révocation préalable | Vérifier le limiteur réel, les caches et les redémarrages |
+| Contournement du quota par rotation | Même identité, limites par utilisateur et par clé, révocation préalable | Reprendre la [qualification du limiteur](portal-quota-validation.md) après interruption au seuil mémoire |
 | Données partielles ou attribuées à autrui | Validation des entités, des totaux et de la pagination | Qualifier les agrégats bêta et leur délai de consolidation |
 | Exposition de l’administration | Liste des sept routes du client et séparation des origines | Tester les refus Nginx et l’isolation réseau avant ouverture |
 
