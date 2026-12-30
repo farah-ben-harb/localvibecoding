@@ -47,22 +47,22 @@ class Fixture:
         self.credential = credential
         self.guard = guard
         self.calls = []
+        self.rejections = []
         self.hold = threading.Event()
         self.entered = threading.Event()
 
     async def respond(self, request):
         self.calls.append(None)
         auth = request.headers.getlist("authorization")
-        if (
-            self.guard.low.is_set()
-            or request.method != "POST"
-            or request.url.path != CHAT
-            or request.url.query
-            or len(auth) != 1
-            or not hmac.compare_digest(
-                auth[0].encode(), ("Bearer " + self.credential).encode()
-            )
+        if self.guard.low.is_set():
+            return Response(status_code=503)
+        if request.method != "POST" or request.url.path != CHAT or request.url.query:
+            self.rejections.append("route")
+            return Response(status_code=403)
+        if len(auth) != 1 or not hmac.compare_digest(
+            auth[0].encode(), ("Bearer " + self.credential).encode()
         ):
+            self.rejections.append("authentification")
             return Response(status_code=403)
         try:
             payload = await request.json()
@@ -70,6 +70,7 @@ class Fixture:
         except (ValueError, KeyError, TypeError):
             return Response(status_code=400)
         if model not in BACKENDS.values() or payload.get("stream"):
+            self.rejections.append("modèle" if model not in BACKENDS.values() else "stream")
             return Response(status_code=403)
         self.calls[-1] = model
         if self.hold.is_set():

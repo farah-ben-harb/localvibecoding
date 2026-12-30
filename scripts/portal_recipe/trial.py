@@ -300,6 +300,8 @@ class Trial:
             self.record(
                 "Requêtes de génération reçues", len(self.channels.fixture.calls)
             )
+            for reason in self.channels.fixture.rejections:
+                self.record("Refus fournisseur", reason)
         self.record("Appels au fournisseur", self.channels.provider_requests)
         self.record("Ports encore ouverts", len(listeners()))
         self.record("Requêtes refusées du fournisseur", self.channels.provider_denied)
