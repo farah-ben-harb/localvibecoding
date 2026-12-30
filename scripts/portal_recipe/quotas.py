@@ -123,10 +123,13 @@ def within(trial, start, label):
         raise Abort("Changement de fenêtre " + label)
 
 
-def next_window(trial, start):
+def next_window(trial):
+    # Le dernier refus peut lui-même ouvrir une fenêtre de débit pour la nouvelle clé.
+    start = time.monotonic()
     while time.monotonic() - start < 61:
         trial.guard.check()
         time.sleep(0.25)
+    trial.record("Attente après le dernier refus", round(time.monotonic() - start, 2))
     trial.minute = int(time.time() // 60)
 
 
@@ -245,7 +248,7 @@ def exercise(trial):
     call(trial, agents, b, "Modèle interdit B", CHAT, MODELS[1], (401, 403))
     call(trial, agents, b, "Modèle interdit B Claude", MESSAGES, MODELS[1], (401, 403))
     trial.phase = "RPM et TPM"
-    while time.time() % 60 > 20:
+    while time.time() % 60 > 10:
         trial.guard.check()
         time.sleep(0.25)
     trial.minute = int(time.time() // 60)
@@ -268,7 +271,7 @@ def exercise(trial):
         trial.coordination.counters()
     if rpm != 429 or tpm != 429:
         trial.record("Blocage après rotation", [rpm, tpm])
-    next_window(trial, start)
+    next_window(trial)
     start = time.monotonic()
     trial.phase = "redémarrage"
     if trial.coordination:
@@ -304,7 +307,7 @@ def exercise(trial):
     within(trial, start, "redémarrage")
     if trial.coordination:
         trial.phase = "expiration"
-        next_window(trial, start)
+        next_window(trial)
         call(trial, agents, a, "A après expiration", MESSAGES, MODELS[0], (200,))
         call(trial, agents, b, "B après expiration", CHAT, MODELS[0], (200,))
         concurrent(trial, agents, a)
