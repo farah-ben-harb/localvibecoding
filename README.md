@@ -5,6 +5,8 @@
 
 **Run two coding agents on the same local model and see which tasks each one solves.**
 
+Claude Code CLI is the primary agent, with OpenCode as an alternative and Claude Desktop as a companion for text chat. The [Desktop qualification](docs/agents/claude-desktop.md) verified a read-only MCP round trip. Both file-read attempts returned JSON text without executing the tool. The experimental Code profile is inactive.
+
 LocalVibeCoding AI runs OpenCode and Claude Code on your own hardware. Both agents use LiteLLM to reach Qwen3 models served by Ollama. For each task, the agents start in separate workspaces with identical input files and tool permissions. An [independent evaluator](benchmarks/agents/evaluator.py) checks the files, tool calls, and final answers.
 
 [Quick start](#quick-start) · [Architecture](#architecture) · [Benchmark results](#benchmark-results) · [Documentation](#documentation)
