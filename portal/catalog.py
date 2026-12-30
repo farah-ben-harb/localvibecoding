@@ -44,12 +44,13 @@ def benchmark(model, folder=RESULTS):
 @router.get("/models")
 def catalog(request: Request, user: Annotated[dict, Depends(current)]):
     allowed = MODELS if user["role"] == "admin" else user["models"]
-    available = request.app.state.gateway.available()
+    state = request.app.state
+    available = state.gateway.available() if state.mode == "simulation" else None
     result = []
     for alias in allowed:
         model = alias.replace("local-qwen-", "qwen3:")
         description, tools = DESCRIPTIONS[alias]
         result.append({"alias": alias, "name": model, "description": description, "tools": tools,
-                       "context": 4096, "engine": "Ollama", "available": alias in available,
+                       "context": 4096, "engine": "Ollama", "available": alias in available if available is not None else None,
                        "benchmark": benchmark(model)})
     return result

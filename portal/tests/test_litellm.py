@@ -37,6 +37,9 @@ class Proxy:
             failure = self.failure(request)
             if failure is not None:
                 return failure
+        return self.respond(path, data)
+
+    def respond(self, path, data):
         uid = data.get("user_id")
         if path == "/v2/user/info":
             return (

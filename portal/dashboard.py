@@ -8,6 +8,7 @@ from pydantic import Field
 
 from .auth import Credentials, Input, admin, current
 from .gateway import counters
+from .identities import check_editable
 from .keys import list_keys
 from .store import MODELS, USER_QUERY, add_user, audit, user_data
 
@@ -53,10 +54,15 @@ def update(uid: str, data: Settings, request: Request, actor: Annotated[dict, De
         row = db.execute("SELECT * FROM users WHERE id=? AND role='student'", (uid,)).fetchone()
         if not row:
             raise HTTPException(403, "Compte inaccessible.")
-        if data.enabled != row["enabled"] or models != row["models"]:
+        if request.app.state.mode == "litellm":
+            check_editable(db, uid)
+            if data.enabled and not models:
+                raise HTTPException(422, "Un compte actif doit avoir au moins un modèle.")
+        if request.app.state.mode == "litellm" or data.enabled != row["enabled"] or models != row["models"]:
             if any(k["state"] not in ("revoked", "failed", "expired") for k in list_keys(db, uid)):
                 raise HTTPException(409, "Révoquez la clé avant de modifier les accès.")
-            db.execute("DELETE FROM sessions WHERE owner=?", (uid,))
+            if data.enabled != row["enabled"] or models != row["models"]:
+                db.execute("DELETE FROM sessions WHERE owner=?", (uid,))
         db.execute("UPDATE users SET models=?,enabled=?,rpm=?,tpm=? WHERE id=?",
                    (models, data.enabled, data.quota.rpm if data.quota else None,
                     data.quota.tpm if data.quota else None, uid))
@@ -67,6 +73,11 @@ def update(uid: str, data: Settings, request: Request, actor: Annotated[dict, De
 @router.put("/admin/profile")
 def profile(data: Quota, request: Request, actor: Annotated[dict, Depends(admin)]):
     with request.app.state.store.transaction() as db:
+        if request.app.state.mode == "litellm" and (
+            db.execute("SELECT 1 FROM identities WHERE state!='ready'").fetchone()
+            or any(k["state"] not in ("revoked", "failed", "expired") for k in list_keys(db))
+        ):
+            raise HTTPException(409, "Révoquez les clés et vérifiez les synchronisations en attente.")
         db.execute("UPDATE profiles SET rpm=?,tpm=? WHERE role='student'", (data.rpm, data.tpm))
         audit(db, actor["id"], "Quota du profil étudiant modifié")
     return {"ok": True}
@@ -91,14 +102,16 @@ def dashboard(request: Request, user: Annotated[dict, Depends(current)]):
     start = now - now % 86400 - 6 * 86400
     with state.store.transaction() as db:
         keys = list_keys(db, owner)
-        rows = db.execute("""
-            SELECT model, at/86400 AS day, count(*) AS requests,
-            sum(input) AS input, sum(output) AS output, sum(status>=400) AS errors,
-            sum(status=429) AS exceeded
-            FROM usage WHERE at>=? AND (? IS NULL OR owner=?) GROUP BY model, day ORDER BY day
-        """, (start, owner, owner))
-        result = {"usage": [dict(row) for row in rows], "start": start, "keys": keys,
-                  "online": bool(state.gateway.available())}
+        result = {"usage": None, "mode": state.mode, "start": start, "keys": keys, "online": None}
+        if state.mode == "simulation":
+            rows = db.execute("""
+                SELECT model, at/86400 AS day, count(*) AS requests,
+                sum(input) AS input, sum(output) AS output, sum(status>=400) AS errors,
+                sum(status=429) AS exceeded
+                FROM usage WHERE at>=? AND (? IS NULL OR owner=?) GROUP BY model, day ORDER BY day
+            """, (start, owner, owner))
+            result["usage"] = [dict(row) for row in rows]
+            result["online"] = bool(state.gateway.available())
         if global_view:
             result["users"] = [user_data(row) for row in db.execute(USER_QUERY + " ORDER BY name")]
             result["profile"] = dict(db.execute("SELECT rpm,tpm FROM profiles WHERE role='student'").fetchone())
@@ -106,5 +119,5 @@ def dashboard(request: Request, user: Annotated[dict, Depends(current)]):
                 "SELECT count(*) FROM audit WHERE action='Connexion refusée' AND at>=?", (start,)
             ).fetchone()[0]
         else:
-            result["window"] = dict(counters(db, owner, now))
+            result["window"] = dict(counters(db, owner, now)) if state.mode == "simulation" else None
     return result

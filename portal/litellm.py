@@ -156,6 +156,11 @@ class LiteLLMClient:
             raise Uncertain
         return row
 
+    def confirm_identity(self, user):
+        expected = policy(user)
+        if not matches(self._user(expected["user_id"]), expected):
+            raise Uncertain
+
     def sync_identity(self, user, *, provision=False):
         expected = policy(user)
         uid = expected["user_id"]
@@ -188,8 +193,7 @@ class LiteLLMClient:
             result = self._request("POST", "/user/update", expected)
             if result.get("user_id") != uid:
                 raise Uncertain
-        if not matches(self._user(uid), expected):
-            raise Uncertain
+        self.confirm_identity(user)
 
     def _list(self, criteria):
         result = self._request(
@@ -227,7 +231,7 @@ class LiteLLMClient:
             if expiry(row) > time.time():
                 raise Uncertain
 
-    def lookup(self, owner, alias):
+    def _lookup(self, owner, alias):
         rows = self._list({"key_alias": checked_alias(alias)})
         if not rows:
             return None
@@ -235,6 +239,9 @@ class LiteLLMClient:
         if len(rows) != 1 or row.get("user_id") != identity(owner):
             raise Uncertain
         return row
+
+    def lookup(self, owner, alias):
+        return self._lookup(owner, alias) is not None
 
     def issue(self, user, alias, expires):
         expected = {
@@ -244,7 +251,7 @@ class LiteLLMClient:
             "key_type": "llm_api",
         }
         self.require_no_live_key(user["id"])
-        if self.lookup(user["id"], alias) is not None:
+        if self.lookup(user["id"], alias):
             raise Uncertain
         seconds = expires - int(time.time())
         if not 0 < seconds <= MAX_LIFETIME:
@@ -268,7 +275,7 @@ class LiteLLMClient:
             or result.get("token_id") != digest(secret)
         ):
             raise Uncertain
-        row = self.lookup(user["id"], alias)
+        row = self._lookup(user["id"], alias)
         if (
             row is None
             or not matches(row, expected)
@@ -281,17 +288,14 @@ class LiteLLMClient:
         return secret, expiry(row)
 
     def revoke(self, owner, alias):
-        if self.lookup(owner, alias) is None:
+        if not self.lookup(owner, alias):
             raise Uncertain
         result = self._request("POST", "/key/delete", {"key_aliases": [alias]})
-        if (
-            result.get("deleted_keys") != [alias]
-            or self.lookup(owner, alias) is not None
-        ):
+        if result.get("deleted_keys") != [alias] or self.lookup(owner, alias):
             raise Uncertain
 
     def models(self, owner, alias):
-        row = self.lookup(owner, alias)
+        row = self._lookup(owner, alias)
         if (
             not row
             or expiry(row) <= time.time()

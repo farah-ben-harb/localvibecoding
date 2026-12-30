@@ -5,17 +5,23 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import auth, catalog, dashboard, keys, wizard
+from . import auth, catalog, dashboard, identities, keys, wizard
 from .gateway import SimulatedGateway
+from .litellm import LiteLLMClient
 
 ORIGIN = "http://127.0.0.1:8765"
 
 
 def create_app(store, origin=ORIGIN, gateway=None):
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    if gateway is not None and not isinstance(gateway, (LiteLLMClient, SimulatedGateway)):
+        raise ValueError("Passerelle inconnue.")
+    mode = "litellm" if isinstance(gateway, LiteLLMClient) else "simulation"
+    store.initialize(mode)
     keys.initialize(store)
     app.state.store = store
-    app.state.gateway = gateway or SimulatedGateway(store)
+    app.state.mode = mode
+    app.state.gateway = SimulatedGateway(store) if gateway is None else gateway
     app.state.secure = origin.startswith("https://")
 
     @app.middleware("http")
@@ -66,11 +72,12 @@ def create_app(store, origin=ORIGIN, gateway=None):
 
     @app.get("/health")
     def health():
-        return {"mode": "simulation"}
+        return {"mode": mode}
 
     app.include_router(auth.router)
     app.include_router(catalog.router)
     app.include_router(keys.router)
+    app.include_router(identities.router)
     app.include_router(wizard.router)
     app.include_router(dashboard.router)
     return app

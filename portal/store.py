@@ -8,6 +8,7 @@ from pathlib import Path
 from uuid import uuid4
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS portal_mode (mode TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS profiles (
     role TEXT PRIMARY KEY, rpm INTEGER NOT NULL, tpm INTEGER NOT NULL
 );
@@ -80,10 +81,19 @@ class Store:
         finally:
             db.close()
 
-    def initialize(self):
+    def initialize(self, mode="simulation"):
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.transaction() as db:
             db.executescript(SCHEMA)
+            db.execute("BEGIN IMMEDIATE")
+            existing = db.execute("SELECT mode FROM portal_mode").fetchone()
+            if existing is None:
+                # Compatibilité avec les bases de démonstration antérieures à la phase 11 bis.
+                if mode != "simulation" and db.execute("SELECT 1 FROM users LIMIT 1").fetchone():
+                    raise ValueError("Base de démonstration incompatible.")
+                db.execute("INSERT INTO portal_mode VALUES (?)", (mode,))
+            elif existing["mode"] != mode:
+                raise ValueError("Base incompatible avec le mode demandé.")
             db.execute("INSERT OR IGNORE INTO profiles VALUES ('student',6,2048),('admin',0,0)")
 
     def allow(self, bucket, limit, seconds=60):

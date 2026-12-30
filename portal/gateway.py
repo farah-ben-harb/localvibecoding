@@ -40,6 +40,9 @@ def counters(db, owner, now):
 
 
 class SimulatedGateway:
+    mode = "simulation"
+    agent_origin = "http://127.0.0.1:4000"
+
     def __init__(self, store):
         self.store = store
         self.online = True
