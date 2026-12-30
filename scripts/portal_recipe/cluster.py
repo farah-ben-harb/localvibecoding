@@ -1,8 +1,10 @@
-"""Réservation des ressources et cluster temporaire Windows pour la phase 11 bis."""
+"""Réservation des ressources et cluster temporaire pour la phase 11 bis."""
 
 import os
 import secrets
+import shutil
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -10,9 +12,15 @@ from pathlib import Path
 import psutil
 
 ROOT = Path(__file__).resolve().parents[2]
-BIN = Path("D:/localvibecoding-lab/pgsql/bin")
-SCRIPTS = ROOT / ".venv312/Scripts"
-PACKAGES = ROOT / ".venv312/Lib/site-packages"
+WINDOWS = sys.platform == "win32"
+BIN = Path(
+    "D:/localvibecoding-lab/pgsql/bin" if WINDOWS else "/usr/lib/postgresql/16/bin"
+)
+PG_CTL = BIN / ("pg_ctl.exe" if WINDOWS else "pg_ctl")
+SCRIPTS = ROOT / (".venv312/Scripts" if WINDOWS else ".venv312/bin")
+PACKAGES = ROOT / (
+    ".venv312/Lib/site-packages" if WINDOWS else ".venv312/lib/python3.12/site-packages"
+)
 CACHE = ROOT / "artifacts/prisma"
 PORTS = (55433, 4101, 4102, 4103, 8766, 11436)
 MINIMUM = 4 * 1024**3
@@ -66,6 +74,21 @@ def check_ports():
 
 
 def environment(root):
+    if WINDOWS:
+        paths = (
+            SCRIPTS,
+            Path("C:/Program Files/nodejs"),
+            Path(os.environ["SystemRoot"]) / "System32",
+        )
+        engine = "query-engine-windows.exe"
+    else:
+        paths = (
+            SCRIPTS,
+            Path(shutil.which("node")).parent,
+            Path("/usr/bin"),
+            Path("/bin"),
+        )
+        engine = "query-engine-debian-openssl-3.0.x"
     env = {
         k: os.environ[k]
         for k in ("SystemRoot", "WINDIR", "COMSPEC", "PATHEXT", "SYSTEMDRIVE")
@@ -73,16 +96,10 @@ def environment(root):
     }
     env.update(
         {
-            "PATH": os.pathsep.join(
-                map(
-                    str,
-                    (
-                        SCRIPTS,
-                        Path("C:/Program Files/nodejs"),
-                        Path(os.environ["SystemRoot"]) / "System32",
-                    ),
-                )
-            ),
+            "PATH": os.pathsep.join(map(str, paths)),
+            "HOME": str(root),
+            "TMPDIR": str(root),
+            "LANG": "C.UTF-8",
             "TEMP": str(root),
             "TMP": str(root),
             "APPDATA": str(root),
@@ -92,9 +109,7 @@ def environment(root):
             "PYTHONNOUSERSITE": "1",
             "PRISMA_BINARY_CACHE_DIR": str(CACHE),
             "PRISMA_HIDE_UPDATE_MESSAGE": "1",
-            "PRISMA_QUERY_ENGINE_BINARY": str(
-                CACHE / "node_modules/prisma/query-engine-windows.exe"
-            ),
+            "PRISMA_QUERY_ENGINE_BINARY": str(CACHE / "node_modules/prisma" / engine),
             "PRISMA_HEALTH_WATCHDOG_ENABLED": "false",
             "PRISMA_CLIENT_ENGINE_TYPE": "binary",
             "PRISMA_CLI_QUERY_ENGINE_TYPE": "binary",
@@ -135,6 +150,31 @@ def run_command(args, env, guard, step, timeout=90):
 
 
 def initialize(data, env, guard, password):
+    if not WINDOWS:
+        guard.check()
+        subprocess.run(
+            [
+                str(BIN / "initdb"),
+                "-D",
+                str(data),
+                "-U",
+                "trial_admin",
+                "--auth=scram-sha-256",
+                "--pwfile=/dev/stdin",
+                "--encoding=UTF8",
+                "--locale=C",
+                "--data-checksums",
+            ],
+            input=(password + "\n").encode(),
+            env=env,
+            cwd=data.parent,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=True,
+            timeout=45,
+        )
+        guard.check()
+        return
     import win32file
     import win32pipe
 
@@ -230,6 +270,9 @@ log_min_error_statement = 'panic'
 log_parameter_max_length = 0
 log_parameter_max_length_on_error = 0
 """)
+        if not WINDOWS:
+            with (self.data / "postgresql.conf").open("a", encoding="ascii") as config:
+                config.write("unix_socket_directories = ''\n")
         self.start()
         self.create_database()
 
@@ -239,7 +282,7 @@ log_parameter_max_length_on_error = 0
         self.started = True
         run_command(
             [
-                str(BIN / "pg_ctl.exe"),
+                str(PG_CTL),
                 "-D",
                 str(self.data),
                 "-l",
@@ -291,7 +334,9 @@ log_parameter_max_length_on_error = 0
     def migrate(self):
         run_command(
             [
-                str(Path("C:/Program Files/nodejs/node.exe")),
+                str(Path("C:/Program Files/nodejs/node.exe"))
+                if WINDOWS
+                else shutil.which("node"),
                 str(CACHE / "node_modules/prisma/build/index.js"),
                 "migrate",
                 "deploy",
@@ -330,7 +375,7 @@ log_parameter_max_length_on_error = 0
             raise Abort("identité PostgreSQL à vérifier")
         subprocess.run(
             [
-                str(BIN / "pg_ctl.exe"),
+                str(PG_CTL),
                 "-D",
                 str(self.data),
                 "-w",

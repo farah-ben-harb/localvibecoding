@@ -1,1 +1,1 @@
-"""Recette Windows locale autorisée, sans inférence."""
+"""Recette isolée du portail et qualification optionnelle avec fournisseur déterministe."""

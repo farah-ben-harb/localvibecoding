@@ -84,5 +84,6 @@ if __name__ == "__main__":
     logging.disable(logging.CRITICAL)
     with open(os.devnull, "w", encoding="utf-8") as sink:
         sys.stdout = sys.stderr = sink
-        asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+        if sys.platform == "win32":
+            asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
         run()

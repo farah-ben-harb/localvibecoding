@@ -1,8 +1,10 @@
-"""Recette Windows à la demande. Mode administratif par défaut, quotas sur option."""
+"""Recette isolée à la demande. Mode administratif par défaut, quotas sur option."""
 
 import json
 import logging
+import os
 import secrets
+import signal
 import subprocess
 import sys
 import tempfile
@@ -47,6 +49,11 @@ litellm_settings:
 
 
 def private_directory(root):
+    if sys.platform == "linux":
+        root.chmod(0o700)
+        if root.stat().st_uid != os.getuid() or root.stat().st_mode & 0o077:
+            raise Abort("répertoire privé")
+        return
     import win32api
     import win32con
     import win32security
@@ -72,6 +79,7 @@ def private_directory(root):
 class Trial:
     def __init__(self, root, guard, *, quotas=False):
         self.guard = guard
+        self.initial_mib = guard.check() // 1024**2
         self.root = root
         self.cluster = Cluster(root, guard)
         self.proxy = None
@@ -314,6 +322,7 @@ class Trial:
             "mode": "quotas" if self.channels.fixture else "administration",
             "status": status,
             "phase": self.phase,
+            "initial_mib": self.initial_mib,
             "minimum_mib": self.guard.minimum // 1024**2,
             "steps": self.steps,
             "events": self.channels.events,
@@ -325,15 +334,32 @@ class Trial:
             raise Abort("rapport non expurgé")
         target = ROOT / "artifacts" / (self.root.name + ".json")
         target.write_text(content, encoding="utf-8")
+        if sys.platform == "linux":
+            from .report import publish
+
+            publish(result, self.channels.secrets)
         print("Rapport", target.name, flush=True)
 
 
 def main():
-    if sys.platform != "win32" or Path(sys.prefix).resolve() != ROOT / ".venv312":
-        raise Abort("environnement Windows dédié requis")
+    if Path(sys.prefix).resolve() != ROOT / ".venv312":
+        raise Abort("environnement Python dédié requis")
+    if sys.platform == "linux":
+        if (
+            os.getuid() == 0
+            or os.getenv("GITHUB_ACTIONS") != "true"
+            or os.getenv("RUNNER_OS") != "Linux"
+        ):
+            raise Abort("runner Linux dédié requis")
+        os.umask(0o077)
+        signal.signal(signal.SIGTERM, signal.default_int_handler)
+    elif sys.platform != "win32":
+        raise Abort("plateforme non prise en charge")
     if sys.argv[1:] not in ([], ["--quotas"]):
         raise Abort("option non reconnue")
     quotas = sys.argv[1:] == ["--quotas"]
+    if sys.platform == "linux" and not quotas:
+        raise Abort("qualification explicite requise")
     logging.disable(logging.CRITICAL)
     check_ports()
     guard = Guard()
@@ -355,7 +381,7 @@ def main():
 
                 exercise(trial)
                 status = "succès"
-            except Exception as exc:  # noqa: BLE001 - expurger les erreurs externes et garantir la clôture
+            except (Exception, KeyboardInterrupt) as exc:  # noqa: BLE001 - expurger les erreurs externes et garantir la clôture
                 trial.record("Interruption " + trial.phase, type(exc).__name__)
                 if isinstance(exc, Abort):
                     trial.record("Contrôle", str(exc))

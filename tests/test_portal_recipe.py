@@ -1,8 +1,11 @@
 """Tests sans socket des frontières de la recette Windows."""
 
+import os
 import secrets
+import tempfile
 import unittest
 from collections import Counter
+from pathlib import Path
 from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -15,6 +18,7 @@ from scripts.portal_recipe.cluster import MINIMUM, Abort, Guard
 from scripts.portal_recipe.fixture import CHAT, MESSAGES, Fixture, prompt
 from scripts.portal_recipe.proxy import permitted
 from scripts.portal_recipe.quotas import call, totals_match
+from scripts.portal_recipe.report import publish
 
 
 class RecipeBoundaryTests(unittest.TestCase):
@@ -143,6 +147,25 @@ class RecipeBoundaryTests(unittest.TestCase):
         self.assertTrue(totals_match([row], counts))
         self.assertFalse(totals_match([{**row, "output": 47}], counts))
         self.assertFalse(totals_match([{**row, "model": "local-qwen-4b"}], counts))
+
+    def test_ci_report_excludes_secrets_and_raw_responses(self):
+        value = secrets.token_urlsafe(24)
+        result = {
+            "status": "échec", "phase": "statistiques", "initial_mib": 12000,
+            "minimum_mib": 9000, "steps": [["Clés résiduelles", 0]],
+        }
+        with tempfile.TemporaryDirectory() as folder, patch.dict(
+            os.environ, RUNNER_TEMP=folder, GITHUB_SHA="0" * 40, GITHUB_RUN_ID="1"
+        ):
+            with self.assertRaises(Abort):
+                publish({**result, "steps": [["Erreur", value]]}, [value])
+            self.assertFalse(any((Path(folder) / "portal-report").iterdir()))
+            (Path(folder) / "portal-report").rmdir()
+            publish(result, [value])
+            self.assertEqual(
+                {p.name for p in (Path(folder) / "portal-report").iterdir()},
+                {"trace.json", "report.md"},
+            )
 
     def test_memory_threshold_latches(self):
         with patch("scripts.portal_recipe.cluster.psutil.virtual_memory") as memory:
