@@ -59,6 +59,18 @@ jobs:
           if memory < 4096 or disk < 4096:
               raise SystemExit("Insufficient resources")
           PY
+      - name: Extract Ubuntu Redis packages without starting a system service
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          mkdir redis-packages redis-bin
+          cd redis-packages
+          apt-get download redis-server redis-tools libjemalloc2 liblzf1 liblua5.1-0
+          for package in *.deb; do
+            dpkg-deb --extract "$package" "$RUNNER_TEMP/redis-bin"
+          done
+          export LD_LIBRARY_PATH="$RUNNER_TEMP/redis-bin/usr/lib/x86_64-linux-gnu"
+          "$RUNNER_TEMP/redis-bin/usr/bin/redis-server" --version
       - name: Install hash-verified Python dependencies
         shell: bash
         run: |
@@ -88,9 +100,12 @@ jobs:
           python -c "from scripts.portal_recipe.cluster import Guard, check_ports; check_ports(); guard = Guard(); print('Available MiB', guard.check() // 2**20); guard.close()"
       - name: Run isolated quota qualification
         shell: bash
+        env:
+          TRIAL_REDIS_BINARY: ${{ runner.temp }}/redis-bin/usr/bin/redis-server
+          TRIAL_REDIS_LIBS: ${{ runner.temp }}/redis-bin/usr/lib/x86_64-linux-gnu
         run: |
           umask 077
-          timeout --signal=TERM --kill-after=90s 600s .venv312/bin/python -m scripts.portal_recipe.trial --quotas
+          timeout --signal=TERM --kill-after=90s 600s .venv312/bin/python -m scripts.portal_recipe.trial --quotas --redis
       - name: Verify cleanup and publish summary
         if: always()
         shell: bash
