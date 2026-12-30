@@ -64,7 +64,7 @@ vllm serve "$MODEL_DIR" \
 
 Choisir le parseur et le gabarit par révision. La documentation vLLM indique par exemple `qwen3_xml` pour Qwen3-Coder. Vérifier la compatibilité de la version locale avant de retenir cette option. Conserver la commande effective, le budget de cache KV et les paramètres de raisonnement. [Outils vLLM](https://docs.vllm.ai/en/stable/features/tool_calling/) · [Options de service](https://docs.vllm.ai/en/stable/cli/serve/)
 
-Dans la configuration de test LiteLLM, conserver l’authentification, les restrictions de modèles, la désactivation de la télémétrie et du contenu des conversations. Configurer l’alias `lab-gpu` vers `hosted_vllm/lab-gpu` avec la base locale `http://127.0.0.1:8000/v1`. Vérifier la résolution de l’URL par la version installée. Les agents accèdent uniquement à `127.0.0.1:4000`. Interdire l’accès direct des clients au moteur et tout fournisseur externe. [Fournisseur vLLM](https://docs.litellm.ai/docs/providers/vllm)
+Dans la configuration de test LiteLLM, conserver l’authentification, les restrictions de modèles, la désactivation de la télémétrie et du contenu des conversations. Configurer l’alias `lab-gpu` vers `hosted_vllm/lab-gpu` avec la base locale `http://127.0.0.1:8000/v1`. Vérifier la résolution de l’URL par la version installée. Le relais de chaque tentative transmet à LiteLLM sur 4000. Les agents utilisent uniquement ce relais. Adapter les ports aux réservations et renseigner les mêmes valeurs dans le lanceur. Interdire l’accès direct des clients au moteur et tout fournisseur externe. [Fournisseur vLLM](https://docs.litellm.ai/docs/providers/vllm)
 
 ### Contrôles préalables
 
@@ -75,7 +75,7 @@ Dans la configuration de test LiteLLM, conserver l’authentification, les restr
 
 ## 3. Reproduire le banc sous Linux
 
-Le [lanceur Windows](../benchmarks/agents/benchmark_runner.py) utilise DPAPI, les Jobs Windows, `msvcrt` et Ollama. Un lanceur Linux reste à préparer et à valider avant la campagne. Il doit réutiliser les [tâches](../benchmarks/agents/scenarios/tasks.json), le [serveur fictif](../benchmarks/agents/fixture.py) et [l’évaluateur](../benchmarks/agents/evaluator.py), avec les mêmes empreintes pour tous les candidats.
+Le [lanceur Windows](../benchmarks/agents/benchmark_runner.py) utilise DPAPI, les Jobs Windows, `msvcrt` et Ollama. Le [lanceur Linux](../benchmarks/agents/linux_runner.py) réutilise les [tâches](../benchmarks/agents/scenarios/tasks.json), le [serveur fictif](../benchmarks/agents/fixture.py) et [l’évaluateur](../benchmarks/agents/evaluator.py). Vérifier les mêmes empreintes pour tous les candidats. Sa [notice](../benchmarks/agents/README.md#linux--préparation-hors-ligne) détaille les prérequis. La validation sur la machine reste à effectuer.
 
 - Remplacer le verrou Windows par `flock`, isoler les descendants du client dans un groupe de processus dédié et utiliser un gestionnaire de secrets approuvé. Vérifier la destruction des seuls processus de l’essai après expiration.
 - Créer un dossier, un profil et un dépôt Git local vierges par tentative. Restaurer les fichiers depuis les fixtures. Exclure les identifiants GitHub, les historiques et les configurations personnelles. Interdire shell, réseau externe, fournisseurs de repli et outils natifs d’écriture.
@@ -92,9 +92,11 @@ Le serveur fictif vérifie les opérations sur des fichiers de test. Le vérific
 3. Parcourir les tâches dans l’ordre du fichier JSON. Pour chaque tâche, exécuter les deux clients successivement. Inverser le premier client à chaque tâche et à chaque répétition. Répéter trois fois, même après réussite. Cela donne **24 tentatives par client et 48 par configuration**, hors pilote.
 4. Conserver les interruptions et les échecs. Une relance de diagnostic reçoit un nouvel identifiant et reste hors du score principal. Reprendre uniquement après vérification des clés révoquées, du dernier essai et du manifeste inchangé.
 
-Produire le plan de passage hors inférence avec le code suivant depuis la racine du dépôt. Le fichier de sortie est à conserver dans le répertoire privé de la campagne.
+Produire le plan de passage hors inférence depuis la racine du dépôt. Le premier appel présente le plan du lanceur. Le second permet de vérifier indépendamment l’ordre des essais. Conserver les sorties dans le répertoire privé de la campagne.
 
 ```bash
+python -B -m benchmarks.agents.linux_runner --rounds 3 --gpu 0 1 \
+  --gateway-port 4000 --engine-port 8000 --relay-port 0
 python -B - <<'PY'
 import json
 from pathlib import Path

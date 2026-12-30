@@ -9,17 +9,13 @@ import subprocess
 import time
 import uuid
 import psutil
-import win32api
-import win32job
 
 if __package__:
     from .vault import ROOT, STATE, read
     from .agent_checks import check
-    from .postgresql import connect
 else:
     from vault import ROOT, STATE, read
     from agent_checks import check
-    from postgresql import connect
 
 SCENARIOS = ROOT / "benchmarks/agents"
 CONFIG = ROOT / "config/agents"
@@ -43,25 +39,29 @@ def environment(work):
     return env
 
 
-def command(profile, work, env, prompt, *, key=None, model="local-qwen-4b"):
+def command(profile, work, env, prompt, *, key=None, model=None, executable=None,
+            endpoint="http://127.0.0.1:4000"):
     if profile == "opencode":
-        exe = Path(os.environ["APPDATA"]) / "npm/node_modules/@opencode/cli/bin/opencode.exe"
+        exe = executable or Path(os.environ["APPDATA"]) / "npm/node_modules/@opencode/cli/bin/opencode.exe"
+        alias = model or "local-qwen-1.7b"
         shutil.copyfile(CONFIG / "opencode.json", work / "opencode.json")
         env.update(LAB_OPENCODE_KEY=key or read(profile), OPENCODE_DISABLE_AUTOUPDATE="true",
                    OPENCODE_DISABLE_MODELS_FETCH="true", OPENCODE_DISABLE_DEFAULT_PLUGINS="true",
                    OPENCODE_DISABLE_TELEMETRY="true")
         return [str(exe), "run", "--standalone", "--archived", "--title", "Test local", "--format", "json",
-                "--model", "lab/local-qwen-1.7b", "--agent", "lab", prompt]
-    exe = STATE / "claude/node_modules/@anthropic-ai/claude-code-win32-x64/claude.exe"
-    env.update(ANTHROPIC_AUTH_TOKEN=key or read(profile), ANTHROPIC_BASE_URL="http://127.0.0.1:4000",
+                "--model", "lab/" + alias, "--agent", "lab", prompt]
+    model = model or "local-qwen-4b"
+    exe = executable or STATE / "claude/node_modules/@anthropic-ai/claude-code-win32-x64/claude.exe"
+    env.update(ANTHROPIC_AUTH_TOKEN=key or read(profile), ANTHROPIC_BASE_URL=endpoint,
                ANTHROPIC_MODEL=model, ANTHROPIC_DEFAULT_HAIKU_MODEL=model,
                ANTHROPIC_DEFAULT_SONNET_MODEL=model, ANTHROPIC_DEFAULT_OPUS_MODEL=model,
                ANTHROPIC_DEFAULT_FABLE_MODEL=model, CLAUDE_CODE_SUBAGENT_MODEL=model,
                CLAUDE_CONFIG_DIR=str(work.parent / "profile/claude"), CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1",
                DISABLE_AUTOUPDATER="1", DISABLE_TELEMETRY="1", DISABLE_ERROR_REPORTING="1",
                CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS="1", CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY="1",
-               CLAUDE_CODE_MAX_OUTPUT_TOKENS="256", MAX_THINKING_TOKENS="0",
-               CLAUDE_CODE_GIT_BASH_PATH=r"C:\Program Files\Git\bin\bash.exe")
+               CLAUDE_CODE_MAX_OUTPUT_TOKENS="256", MAX_THINKING_TOKENS="0")
+    if executable is None:
+        env["CLAUDE_CODE_GIT_BASH_PATH"] = r"C:\Program Files\Git\bin\bash.exe"
     return [str(exe), "--print", "--output-format", "stream-json", "--verbose",
             "--no-session-persistence", "--strict-mcp-config", "--settings", str(CONFIG / "claude.json"),
             "--permission-mode", "dontAsk", "--tools", "Read", "--system-prompt", SYSTEM,
@@ -70,6 +70,9 @@ def command(profile, work, env, prompt, *, key=None, model="local-qwen-4b"):
 
 def execute(args, work, env, timeout=90, github_child=None):
     """Un Job Windows contient uniquement le client et ses descendants."""
+    import win32api
+    import win32job
+
     job = win32job.CreateJobObject(None, "")
     info = win32job.QueryInformationJobObject(job, win32job.JobObjectExtendedLimitInformation)
     info["BasicLimitInformation"]["LimitFlags"] |= win32job.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
@@ -123,6 +126,11 @@ def execute(args, work, env, timeout=90, github_child=None):
 
 
 def counters(profile, start, end):
+    if __package__:
+        from .postgresql import connect
+    else:
+        from postgresql import connect
+
     with connect() as db:
         return db.execute("""SELECT count(*), coalesce(sum(prompt_tokens),0), coalesce(sum(completion_tokens),0)
                              FROM "LiteLLM_SpendLogs" WHERE metadata->>'user_api_key_alias' LIKE %s
