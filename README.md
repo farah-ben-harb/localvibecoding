@@ -78,6 +78,8 @@ Services listen on `127.0.0.1`. Inference stays local. Optional GitHub reads req
 
 The [validated setup](docs/final-validation.md) ran on Windows 11 with an Intel Core i7-1165G7, 24 GiB of RAM, and an NVIDIA MX350 with 2 GiB of VRAM. Three attempts per task give a limited picture of agent performance. The four-user test was suspended before it began because less than 4 GiB of RAM was available. The [Ubuntu GPU deployment and 30-user load test](docs/gpu-deployment-guide.md) are planned.
 
+The [machine 5 agent protocol](docs/machine5-agent-benchmark.md) defines a future comparison of larger models with vLLM. It separates model quality, tool execution, and GPU capacity.
+
 ## Self-Service AI Portal
 
 The [local demo](docs/portal-guide.md) provides student and administrator dashboards, a model catalog, virtual key management and an agent setup wizard. It runs with SQLite and a simulated LiteLLM client. The catalog reads historical benchmark results. See the [architecture decision](docs/adr/0009-self-service-portal.md), [validation report](docs/portal-validation.md) and [approval-dependent acceptance protocol](docs/portal-acceptance.md).
