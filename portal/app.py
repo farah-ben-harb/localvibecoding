@@ -1,18 +1,17 @@
-from pathlib import Path
-
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from . import auth
-from .store import Store
+from . import auth, catalog
+from .gateway import SimulatedGateway
 
 ORIGIN = "http://127.0.0.1:8765"
 
 
-def create_app(store, origin=ORIGIN):
+def create_app(store, origin=ORIGIN, gateway=None):
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.state.store = store
+    app.state.gateway = gateway or SimulatedGateway(store)
     app.state.secure = origin.startswith("https://")
 
     @app.middleware("http")
@@ -47,7 +46,5 @@ def create_app(store, origin=ORIGIN):
         return {"mode": "simulation"}
 
     app.include_router(auth.router)
+    app.include_router(catalog.router)
     return app
-
-
-app = create_app(Store(Path("artifacts/portal/demo.sqlite3")))

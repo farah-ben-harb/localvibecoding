@@ -44,6 +44,15 @@ class PortalTests(unittest.TestCase):
         self.assertEqual(self.client.get("/health").json(), {"mode": "simulation"})
         self.assertEqual(self.client.get("/api/session").status_code, 401)
 
+    def test_catalog_rights_and_sources(self):
+        self.login("nora")
+        models = self.client.get("/api/models").json()
+        self.assertEqual([m["alias"] for m in models], ["local-qwen-1.7b"])
+        self.assertEqual(models[0]["benchmark"]["tokens"], 15.749)
+        self.assertEqual(models[0]["benchmark"]["samples"], 12)
+        self.app.state.gateway.online = False
+        self.assertFalse(self.client.get("/api/models").json()[0]["available"])
+
     def test_cookie_and_logout(self):
         response = self.login()
         self.assertIn("HttpOnly", response.headers["set-cookie"])
