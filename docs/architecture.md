@@ -162,3 +162,25 @@ Le portail FastAPI utilise la boucle locale sur le port 8765, un stockage SQLite
 ## Phase 11 bis — Qualification isolée
 
 La [recette administrative](portal-admin-recipe-report.md) utilise des instances temporaires sur la boucle locale. Le [scénario de quotas](portal-quota-validation.md) ajoute sur option deux routes de test et un fournisseur déterministe. Les essais Windows ont été interrompus au seuil mémoire. La [qualification Ubuntu](portal-quota-ci.md) a confirmé le cumul après rotation et détecté la perte des compteurs RPM et TPM au redémarrage du proxy.
+
+## Phase 11 ter — Coordination des quotas sur Ubuntu
+
+Le [rapport de qualification](portal-redis-validation.md) décrit le périmètre de la recette CI. Les deux workers partagent les compteurs d’identité et de clé. Le proxy vérifie la coordination avant de transmettre les demandes de génération. Le journal AOF reste dans le répertoire privé de l’exécution.
+
+```mermaid
+flowchart LR
+    A[Clients HTTP de test] --> I[Entrée agents 4103]
+    S[Portail HTTPS 8766] --> M[Administration HTTPS 4102]
+    M --> W1[LiteLLM 4101]
+    I --> W1
+    I --> W2[LiteLLM 4104]
+    W1 --> R[Redis TLS 46379]
+    W2 --> R
+    R --> J[Journal AOF]
+    W1 --> P[PostgreSQL 55433]
+    W2 --> P
+    W1 --> F[Fournisseur déterministe 11436]
+    W2 --> F
+```
+
+Le [choix d’architecture](adr/0013-portal-redis-coordination.md) encadre la récupération des compteurs et les conditions de réouverture.

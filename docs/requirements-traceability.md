@@ -70,4 +70,12 @@ Les objectifs de la [qualification GPU](gpu-deployment-guide.md#recette-à-30-ut
 | SS09 | Origine fixe, TLS, liste de routes, erreurs expurgées | [Contrats HTTP](../portal/tests/test_litellm.py) | TLS et refus vérifiés en [recette isolée](portal-admin-recipe-report.md) |
 | SS10 | Identité stable, droits, clé unique, rotation, reprise | [Tests d’intégration](../portal/tests/test_integration.py) | Cycle de vie réel, rotation concurrente et réponse perdue |
 | SS11 | Agrégats individuels, pagination et données absentes | [Projection](../portal/activity.py) | Réponses fictives et lecture réelle sans consommation |
-| SS12 | Cumul après rotation et séparation réseau | [Protocole](portal-integration-acceptance.md) | Séparation locale et cumul après rotation vérifiés. [Réinitialisation au redémarrage](portal-quota-ci.md) bloquante. |
+| SS12 | Cumul après rotation et séparation réseau | [Protocole](portal-integration-acceptance.md) | Séparation locale et cumul après rotation vérifiés. [Réinitialisation sans Redis](portal-quota-ci.md) reproduite. |
+
+## Phase 11 ter — Coordination Redis
+
+| ID | Critère | Preuve | Statut |
+|---|---|---|---|
+| SS13 | Quotas par identité et clé sur deux workers, rotation, concurrence | [Qualification Ubuntu](portal-redis-validation.md) | Refus 429 et isolation vérifiés |
+| SS14 | Authentification, TLS, AOF et absence d’éviction | [Configuration](../scripts/portal_recipe/coordination.py) | Contrôles de sécurité et reprise du journal vérifiés |
+| SS15 | Panne Redis, redémarrage des workers, expiration et statistiques | [Scénario](../scripts/portal_recipe/quotas.py) | Refus 503, maintien des 429, retour à 200 et agrégats concordants |

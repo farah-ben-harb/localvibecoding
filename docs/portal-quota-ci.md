@@ -62,4 +62,4 @@ Pour une prochaine recette isolée, configurer un Redis de coordination privé v
 
 Rejouer les tests des deux protocoles après rotation et redémarrage du proxy, puis vérifier les refus pendant une panne du stockage et le comportement après sa restauration. Exiger zéro appel au fournisseur pendant les refus et un résultat 429 tant que la fenêtre reste épuisée. Contrôler aussi les admissions après expiration normale de la fenêtre. Si la coordination native ne couvre pas ces cas, appliquer une réservation atomique par identité dans le canal d’entrée avant transmission. Tenir compte des requêtes en cours et ajuster les jetons sur confirmation de l’usage.
 
-Cette proposition reste à qualifier. Les services permanents, les agents réels et Qwen sont hors périmètre. La qualification de bout en bout attend une nouvelle validation.
+La [qualification de la phase 11 ter](portal-redis-validation.md) a confirmé la persistance avec Redis sur le runner Ubuntu. Les services permanents, les agents réels et Qwen sont hors périmètre. La qualification de bout en bout attend une nouvelle validation.

@@ -106,5 +106,9 @@
 - [x] Implémenter les [contrats HTTP](portal-litellm-client.md) et tester la gestion des identités, des clés et de la consommation hors ligne.
 - [x] Exécuter la [recette administrative isolée sans inférence](portal-admin-recipe-report.md).
 - [x] Exécuter la [qualification des quotas sur Ubuntu](portal-quota-ci.md) et mesurer la perte des compteurs au redémarrage.
-- [ ] Après accord, qualifier une correction de la persistance des compteurs RPM et TPM.
+
+## Phase 11 ter — Coordination Redis
+
+- [x] Configurer la [coordination Redis avec TLS et AOF](adr/0013-portal-redis-coordination.md) pour les deux workers de recette.
+- [x] Vérifier la [persistance des quotas sur Ubuntu](portal-redis-validation.md) après arrêt brutal de Redis et redémarrage des workers.
 - [ ] Après accord distinct, qualifier Claude Code et OpenCode avec Qwen.

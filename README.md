@@ -80,7 +80,7 @@ The [validated setup](docs/final-validation.md) ran on Windows 11 with an Intel 
 
 The [local demo](docs/portal-guide.md) provides student and administrator dashboards, a model catalog, virtual key management and an agent setup wizard. It runs with SQLite and a simulated LiteLLM client. The catalog reads historical benchmark results. See the [architecture decision](docs/adr/0009-self-service-portal.md), [validation report](docs/portal-validation.md) and [approval-dependent acceptance protocol](docs/portal-acceptance.md).
 
-The [LiteLLM client](docs/portal-litellm-client.md) passed [offline validation](docs/portal-integration-validation.md) and [isolated administrative acceptance](docs/portal-admin-recipe-report.md) without inference. The [Ubuntu quota qualification](docs/portal-quota-ci.md) confirmed identity limits after key rotation and found a blocking reset of both rate counters after a proxy restart.
+The [LiteLLM client](docs/portal-litellm-client.md) passed [offline validation](docs/portal-integration-validation.md) and [isolated administrative acceptance](docs/portal-admin-recipe-report.md) without inference. The [Ubuntu quota qualification](docs/portal-quota-ci.md) identified a rate-counter reset after a proxy restart. The [Redis qualification](docs/portal-redis-validation.md) verified shared limits across two workers, key rotation, a Redis crash and worker restarts.
 
 ## Tests and verification
 

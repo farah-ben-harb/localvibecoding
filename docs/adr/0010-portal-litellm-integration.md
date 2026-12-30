@@ -63,6 +63,8 @@ Le code d’authentification `auth/user_api_key_auth.py` transporte des limites 
 
 Le tableau de bord consomme les agrégats par jour, modèle et identité. Conserver seulement les requêtes, erreurs, tokens d’entrée et de sortie et les dimensions autorisées. Écarter les clés, métadonnées et identifiants étrangers. Pour le gestionnaire, agréger les identités inscrites au portail. Utiliser Prometheus pour les indicateurs globaux, avec périmètre et période explicites. Une série journalière ne permet pas de déduire le solde d’une fenêtre de 60 secondes. Afficher ce solde comme indisponible sans source appropriée.
 
+L’[ADR 0013](0013-portal-redis-coordination.md) précise la coordination persistante et les contrôles d’admission après une panne. Le [rapport de qualification Redis](../portal-redis-validation.md) présente les mesures.
+
 ## Conséquences
 
 Le [contrat implémenté](../portal-litellm-client.md) et le [rapport de validation](../portal-integration-validation.md) décrivent les contrôles hors ligne.

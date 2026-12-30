@@ -44,6 +44,12 @@ L’accord du 30 décembre 2026 couvre les requêtes synthétiques sur les deux 
 
 Comparer les agrégats par modèle et identité avec le trafic de test après le délai d’agrégation. Vérifier les erreurs, la pagination et les périodes UTC. Marquer les données manquantes comme indisponibles. L’activation partagée exige le maintien des quotas après rotation et redémarrage.
 
+### 3 bis. Coordination Redis et redémarrage
+
+Le [workflow Ubuntu](../.github/workflows/portal-quotas.yml) exécute la [qualification Redis](portal-redis-validation.md) avec deux workers et un fournisseur déterministe. Vérifier les huit écoutes locales, l’authentification, les certificats, la persistance AOF et la politique sans éviction. Épuiser les quotas des deux profils, arrêter brutalement le seul processus Redis de recette et vérifier les refus 503. Recharger l’AOF et vérifier les refus 429 avant et après redémarrage des deux workers. Confirmer le retour à 200 à la fenêtre suivante.
+
+La [procédure de récupération](adr/0013-portal-redis-coordination.md#procédure-de-récupération) impose de maintenir les admissions fermées si le journal, les marqueurs ou les compteurs divergent.
+
 ### 4. Qualification réelle
 
 Nouvel accord requis sur la cible, la fenêtre, le nombre d’appels, les modèles et les ressources. Commencer par un seul client et des entrées fictives courtes. Vérifier la compatibilité des commandes, l’absence de trafic cloud et le routage local. Tester les deux agents successivement et documenter les mesures avec le commit, le matériel et les paramètres. Toute proposition de modification du filtre actif nécessite une validation propre.
