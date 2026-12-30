@@ -65,7 +65,19 @@ jobs:
           cd "$RUNNER_TEMP"
           mkdir redis-packages redis-bin
           cd redis-packages
-          apt-get download redis-server redis-tools libjemalloc2 liblzf1 liblua5.1-0
+          mkdir -p lists/partial
+          printf '%s\n' \
+            'deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://archive.ubuntu.com/ubuntu noble universe' \
+            'deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://security.ubuntu.com/ubuntu noble-security universe' > sources.list
+          options=(
+            -o "Dir::State::lists=$PWD/lists"
+            -o "Dir::Etc::sourcelist=$PWD/sources.list"
+            -o Dir::Etc::sourceparts=-
+            -o Acquire::Languages=none
+            -o Acquire::Retries=3
+          )
+          apt-get "${options[@]}" update
+          apt-get "${options[@]}" download redis-server redis-tools libjemalloc2 liblzf1 liblua5.1-0
           for package in *.deb; do
             dpkg-deb --extract "$package" "$RUNNER_TEMP/redis-bin"
           done
