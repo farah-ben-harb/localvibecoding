@@ -329,6 +329,10 @@ class Trial:
             ("clients", self.close_clients),
             *(("canal", service.stop) for service in reversed(self.services)),
             ("proxy", self.stop_proxy),
+            (
+                "Diagnostic Redis",
+                self.coordination.diagnostics if self.coordination else None,
+            ),
             ("Redis", self.coordination.stop if self.coordination else None),
             ("cluster", self.cluster.stop),
         ]:

@@ -279,6 +279,12 @@ class Channels:
             if path in (MESSAGES, CHAT):
                 if any(value.encode() in response.content for value in self.secrets):
                     raise Abort("secret en réponse d’agent")
+                if response.status_code == 503:
+                    self.events[-1].append(
+                        "limiteur natif"
+                        if b"fail_closed_rate_limit_enforcement" in response.content
+                        else "indisponible"
+                    )
                 if response.status_code == 429:
                     reason = response.content.lower()
                     category = response.headers.get("rate_limit_type")

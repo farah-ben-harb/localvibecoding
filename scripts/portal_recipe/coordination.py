@@ -124,6 +124,7 @@ class Coordination:
         trial.channels.secrets.extend([self.password, self.marker])
         self.ca = self.root / "ca.crt"
         self.server = None
+        self.log = self.root / "redis.log"
         self.client = connection(self.ca, self.password)
         tls_files(self.root)
         digest = hashlib.sha256(self.password.encode()).hexdigest()
@@ -145,18 +146,19 @@ class Coordination:
         env = dict(
             self.trial.cluster.env, LD_LIBRARY_PATH=os.environ["TRIAL_REDIS_LIBS"]
         )
-        self.server = subprocess.Popen(
-            [os.environ["TRIAL_REDIS_BINARY"], str(self.config)],
-            cwd=self.root,
-            env=env,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-        )
+        with self.log.open("ab") as output:
+            self.server = subprocess.Popen(
+                [os.environ["TRIAL_REDIS_BINARY"], str(self.config)],
+                cwd=self.root,
+                env=env,
+                stdin=subprocess.DEVNULL,
+                stdout=output,
+                stderr=subprocess.STDOUT,
+            )
         for _ in range(60):
             self.trial.guard.check()
             if self.server.poll() is not None:
-                diagnostic = self.server.stdout.read().lower()
+                diagnostic = self.log.read_bytes().lower()
                 for category in (
                     "acl",
                     "tls",
@@ -214,6 +216,49 @@ class Coordination:
                 raise Abort("Redis en clair")
         self.trial.record("Redis en clair refusé", 1)
 
+    def diagnostics(self):
+        if self.server is None or self.server.poll() is not None:
+            return
+        stats = self.client.info("commandstats")
+        for command in (
+            "auth",
+            "eval",
+            "evalsha",
+            "get",
+            "set",
+            "incr",
+            "incrby",
+            "ping",
+            "hello",
+        ):
+            values = stats.get("cmdstat_" + command, {})
+            if values:
+                self.trial.record(
+                    "Redis " + command,
+                    [values["calls"], values["failed_calls"], values["rejected_calls"]],
+                )
+        for command, values in stats.items():
+            if values.get("rejected_calls") and command.startswith("cmdstat_"):
+                self.trial.record("Commande refusée", command[8:])
+        errors = self.client.info("errorstats")
+        for category in ("NOPERM", "NOAUTH", "WRONGPASS", "ERR", "NOSCRIPT", "OOM"):
+            if "errorstat_" + category in errors:
+                self.trial.record(
+                    "Redis " + category, errors["errorstat_" + category]["count"]
+                )
+        for category in (
+            "unknown ca",
+            "bad certificate",
+            "wrong version number",
+            "certificate verify failed",
+            "unexpected eof",
+            "tlsv1 alert",
+        ):
+            self.trial.record(
+                "TLS " + category,
+                self.log.read_bytes().lower().count(category.encode()),
+            )
+
     def counters(self):
         count = self.client.dbsize()
         self.trial.record("Entrées Redis", count)
@@ -235,6 +280,5 @@ class Coordination:
                 self.server.kill()
                 self.server.wait(timeout=5)
                 raise Abort("arrêt Redis")
-        self.server.stdout.close()
         self.server = None
         self.trial.record("Arrêt brutal Redis" if crash else "Arrêt Redis", 1)

@@ -55,6 +55,8 @@ def call(trial, agents, key, label, route, model, expected):
     trial.record(label, [status, received])
     if trial.coordination:
         trial.record("Worker " + label, trial.channels.dispatches[-1])
+        if status == 503 and trial.channels.events[-1][2] == 503:
+            trial.record("Origine du refus", trial.channels.events[-1][-1])
     if received != int(status == 200):
         raise Abort("Transmission inattendue " + label)
     verify(trial, "Contrôle " + label, response, expected)
