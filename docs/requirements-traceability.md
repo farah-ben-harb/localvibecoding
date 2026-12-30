@@ -58,7 +58,7 @@ Les objectifs de la [qualification GPU](gpu-deployment-guide.md#recette-à-30-ut
 | SS02 | Sessions, RBAC, CSRF, isolation et limites | [Tests](../portal/tests/test_portal.py) | Simulé, OIDC à autoriser |
 | SS03 | Modèles autorisés et mesures | [Catalogue](../portal/catalog.py), [résultats](../benchmarks/models/results/benchmark_report.md) | Disponibilité simulée, mesures historiques réelles |
 | SS04 | Secret unique, propriété, rotation, doublons et reprise | [Clés](../portal/keys.py), [tests](../portal/tests/test_portal.py) | Simulé |
-| SS05 | Limites cumulées après rotation | [Compteurs](../portal/gateway.py), test_quota_across_renewals | Simulé, qualification LiteLLM requise |
+| SS05 | Limites cumulées après rotation | [Compteurs](../portal/gateway.py), test_quota_across_renewals | Simulation et [qualification Ubuntu](portal-quota-ci.md) après rotation |
 | SS06 | Deux agents, trois systèmes, même clé | [Assistant](../portal/wizard.py), test_both_agents_same_key | Configurations testées, clients réels en attente |
 | SS07 | Activité, gestion des comptes, supervision et audit | [Tableaux de bord](../portal/dashboard.py), test_dashboard_and_admin | Simulé, métriques réelles indisponibles |
 | SS08 | Sécurité, CI, validation et recette | [Rapport](portal-validation.md), [protocole](portal-acceptance.md) | Contrôles locaux, recette réelle soumise à accord |
@@ -70,4 +70,4 @@ Les objectifs de la [qualification GPU](gpu-deployment-guide.md#recette-à-30-ut
 | SS09 | Origine fixe, TLS, liste de routes, erreurs expurgées | [Contrats HTTP](../portal/tests/test_litellm.py) | TLS et refus vérifiés en [recette isolée](portal-admin-recipe-report.md) |
 | SS10 | Identité stable, droits, clé unique, rotation, reprise | [Tests d’intégration](../portal/tests/test_integration.py) | Cycle de vie réel, rotation concurrente et réponse perdue |
 | SS11 | Agrégats individuels, pagination et données absentes | [Projection](../portal/activity.py) | Réponses fictives et lecture réelle sans consommation |
-| SS12 | Cumul après rotation et séparation réseau | [Protocole](portal-integration-acceptance.md) | Séparation locale vérifiée, [qualification du cumul interrompue au seuil mémoire](portal-quota-validation.md) |
+| SS12 | Cumul après rotation et séparation réseau | [Protocole](portal-integration-acceptance.md) | Séparation locale et cumul après rotation vérifiés. [Réinitialisation au redémarrage](portal-quota-ci.md) bloquante. |

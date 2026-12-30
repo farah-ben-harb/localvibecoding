@@ -105,5 +105,6 @@
 - [x] Valider l’[ADR 0010](adr/0010-portal-litellm-integration.md) et le [protocole isolé](portal-integration-acceptance.md).
 - [x] Implémenter les [contrats HTTP](portal-litellm-client.md) et tester la gestion des identités, des clés et de la consommation hors ligne.
 - [x] Exécuter la [recette administrative isolée sans inférence](portal-admin-recipe-report.md).
-- [ ] Terminer la [qualification des quotas avec fournisseur déterministe](portal-quota-validation.md), interrompue au seuil mémoire.
+- [x] Exécuter la [qualification des quotas sur Ubuntu](portal-quota-ci.md) et mesurer la perte des compteurs au redémarrage.
+- [ ] Après accord, qualifier une correction de la persistance des compteurs RPM et TPM.
 - [ ] Après accord distinct, qualifier Claude Code et OpenCode avec Qwen.

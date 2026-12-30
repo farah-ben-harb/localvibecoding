@@ -2,7 +2,9 @@
 
 [Issue #23](https://github.com/farah-ben-harb/localvibecoding/issues/23) · [PR #24](https://github.com/farah-ben-harb/localvibecoding/pull/24) · [Protocole](portal-integration-acceptance.md)
 
-## État au 30 décembre 2026
+## Essais Windows du 30 décembre 2026
+
+La [qualification Ubuntu](portal-quota-ci.md) a ensuite confirmé les limites après rotation et détecté la perte des compteurs au redémarrage.
 
 **Qualification interrompue par le seuil mémoire.** Les deux tentatives sous Windows 11 ont été arrêtées avant toute création de clé. Le fournisseur a reçu zéro requête. Le comportement des quotas réels et leur maintien après rotation restent à établir. La mise en service partagée reste bloquée.
 

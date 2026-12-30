@@ -2,7 +2,7 @@
 
 Protocole validé pour [l’issue #23](https://github.com/farah-ben-harb/localvibecoding/issues/23). Les étapes ci-dessous décrivent une cible. Les [contrats hors ligne](portal-integration-validation.md) sont validés avec des réponses simulées. Les contrats et restrictions sont détaillés dans [l’ADR 0010](adr/0010-portal-litellm-integration.md).
 
-Le [rapport de recette administrative](portal-admin-recipe-report.md) consigne les résultats du 30 décembre 2026 et les adaptations du lanceur local. Le [rapport de qualification des quotas](portal-quota-validation.md) consigne les interruptions liées à la mémoire et les contrôles à reprendre.
+Le [rapport de recette administrative](portal-admin-recipe-report.md) consigne les résultats du 30 décembre 2026 et les adaptations du lanceur local. Le [rapport de qualification Ubuntu](portal-quota-ci.md) consigne les mesures réalisées après les [interruptions Windows](portal-quota-validation.md).
 
 ## Configuration de recette proposée
 
@@ -40,9 +40,9 @@ Autorisation explicite requise pour lancer les services temporaires et connecter
 
 ### 3. Quotas et consommation avec fournisseur déterministe
 
-L’accord du 30 décembre 2026 couvre les requêtes synthétiques sur les deux routes avec le fournisseur déterministe isolé. Le [scénario de qualification](portal-quota-validation.md) précise les critères de reprise. Tester les deux protocoles sur une clé commune, puis les refus de modèles non autorisés. Épuiser séparément les quotas RPM et TPM, vérifier HTTP 429, renouveler dans la même fenêtre et vérifier que le refus persiste. Tester la concurrence, la réinitialisation de la fenêtre, les changements de profil, le cache et le redémarrage. Vérifier que les demandes de B ne modifient pas les compteurs de A.
+L’accord du 30 décembre 2026 couvre les requêtes synthétiques sur les deux routes avec le fournisseur déterministe isolé. Le [scénario de qualification](portal-quota-ci.md) précise les résultats et les critères de validation de la correction. Tester les deux protocoles sur une clé commune, puis les refus de modèles non autorisés. Épuiser séparément les quotas RPM et TPM, vérifier HTTP 429, renouveler dans la même fenêtre et vérifier que le refus persiste. Tester la concurrence, la réinitialisation de la fenêtre, les changements de profil, le cache et le redémarrage. Vérifier que les demandes de B ne modifient pas les compteurs de A.
 
-Comparer les agrégats par modèle et identité avec le trafic de test après le délai d’agrégation. Vérifier les erreurs, la pagination et les périodes UTC. Marquer les données manquantes comme indisponibles. L’absence de preuve du cumul des quotas empêche l’activation partagée.
+Comparer les agrégats par modèle et identité avec le trafic de test après le délai d’agrégation. Vérifier les erreurs, la pagination et les périodes UTC. Marquer les données manquantes comme indisponibles. L’activation partagée exige le maintien des quotas après rotation et redémarrage.
 
 ### 4. Qualification réelle
 

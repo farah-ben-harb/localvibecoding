@@ -161,4 +161,4 @@ Le portail FastAPI utilise la boucle locale sur le port 8765, un stockage SQLite
 
 ## Phase 11 bis — Qualification isolée
 
-La [recette administrative](portal-admin-recipe-report.md) utilise des instances temporaires sur la boucle locale. Le [scénario de quotas](portal-quota-validation.md) ajoute sur option deux routes de test et un fournisseur déterministe. Les deux tentatives ont été interrompues au seuil mémoire avant émission des clés.
+La [recette administrative](portal-admin-recipe-report.md) utilise des instances temporaires sur la boucle locale. Le [scénario de quotas](portal-quota-validation.md) ajoute sur option deux routes de test et un fournisseur déterministe. Les essais Windows ont été interrompus au seuil mémoire. La [qualification Ubuntu](portal-quota-ci.md) a confirmé le cumul après rotation et détecté la perte des compteurs RPM et TPM au redémarrage du proxy.
