@@ -87,7 +87,10 @@ class Proxy:
                 self.keys.pop(alias, None)
             return httpx.Response(200, json={"deleted_keys": data["key_aliases"]})
         if path == "/user/daily/activity":
-            return httpx.Response(200, json=self.activity[uid])
+            if uid not in self.activity:
+                return httpx.Response(503)
+            pages = self.activity[uid]
+            return httpx.Response(200, json=pages[int(data["page"]) - 1])
         raise AssertionError("Route inattendue")
 
 

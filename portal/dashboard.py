@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import Field
 
 from .auth import Credentials, Input, admin, current
-from .gateway import counters
+from .gateway import Uncertain, counters
 from .identities import check_editable
 from .keys import list_keys
 from .store import MODELS, USER_QUERY, add_user, audit, user_data
@@ -102,7 +102,13 @@ def dashboard(request: Request, user: Annotated[dict, Depends(current)]):
     start = now - now % 86400 - 6 * 86400
     with state.store.transaction() as db:
         keys = list_keys(db, owner)
-        result = {"usage": None, "mode": state.mode, "start": start, "keys": keys, "online": None}
+        result = {"usage": None, "mode": state.mode, "start": start, "keys": keys, "online": None,
+                  "source": "simulation" if state.mode == "simulation" else state.gateway.source}
+        if state.mode == "litellm":
+            owners = [row["owner"] for row in db.execute(
+                "SELECT owner FROM identities WHERE ? IS NULL OR owner=?", (owner, owner))]
+            if global_view:
+                result["scope"] = "Étudiants synchronisés du portail"
         if state.mode == "simulation":
             rows = db.execute("""
                 SELECT model, at/86400 AS day, count(*) AS requests,
@@ -120,4 +126,10 @@ def dashboard(request: Request, user: Annotated[dict, Depends(current)]):
             ).fetchone()[0]
         else:
             result["window"] = dict(counters(db, owner, now)) if state.mode == "simulation" else None
+    if state.mode == "litellm" and owners:
+        try:
+            result["usage"] = [row for uid in owners for row in state.gateway.activity(uid, start)]
+        except Uncertain:
+            # Une réponse partielle ne doit pas être présentée comme une statistique globale.
+            result["usage"] = None
     return result

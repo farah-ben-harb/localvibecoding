@@ -35,6 +35,7 @@ const modal = document.querySelector("#modal");
 const notice = document.querySelector("#notice");
 let user, csrf, data, models, page, selection, timer, requestNumber = 0;
 const simulated = () => data.mode === "simulation";
+const usageLabel = () => ({simulation:"Données simulées", mock:"Réponses HTTP simulées", litellm:"Données LiteLLM"})[data.source];
 const isAdmin = () => user.role === "admin";
 const active = () => data.keys.find(k => k.state === "active");
 const pending = () => data.keys.find(k => ["uncertain", "creating", "revoking", "checking"].includes(k.state));
@@ -68,6 +69,7 @@ async function login() {
   modal.close();
   modal.replaceChildren();
   const health = await fetch("/health", {cache:"no-store"}).then(response => response.json());
+  if (!["simulation","litellm"].includes(health.mode)) throw new Error("Mode du portail indisponible.");
   const demo = health.mode === "simulation";
   app.innerHTML = `<div class="login"><aside>${brand}<div><h1>Vos modèles IA, en local.</h1>
     <p>Consultez votre consommation, gérez votre clé et configurez vos agents de développement.</p></div>
@@ -94,7 +96,7 @@ function layout(content) {
     <div class="main"><header class="topbar split"><div class="row">
       <button id="menu" class="plain" aria-label="Menu" data-action="menu">${icon("menu")}</button>
       <small>${isAdmin() ? "Espace administrateur" : "Espace étudiant"}</small>
-      ${badge(simulated() ? "Mode simulation" : "Mode LiteLLM", "warn")}</div>
+      ${badge(simulated() ? "Mode simulation" : data.source === "mock" ? "Mode HTTP simulé" : "Mode LiteLLM", "warn")}</div>
       <div class="row">${badge('<i class="dot"></i> LiteLLM ' + (data.online === null ? "· état inconnu" : data.online ? "simulé" : "indisponible"), data.online ? "" : "warn")}
       <button class="plain" aria-label="Actualiser" data-action="refresh">${icon("refresh")}</button></div></header>
       <main>${content}</main></div>`;
@@ -117,7 +119,7 @@ function chart() {
   const max = Math.max(1000, Math.ceil(Math.max(...days.map(d => d.input + d.output)) / 1000) * 1000);
   return `<section class="card stack"><div class="split"><h2>Consommation de tokens</h2>
     <div class="legend"><span><i></i>Entrée</span><span><i></i>Sortie</span></div></div>
-    <small>7 derniers jours · UTC · Données simulées</small>
+    <small>7 derniers jours · UTC · ${usageLabel()}</small>
     <div class="chart"><div class="axis">${[1,.75,.5,.25,0].map(v => `<span>${num(max*v)}</span>`).join("")}</div>
     <div class="bars">${days.map(d => {
       const label = new Date(d.day * 86400000).toLocaleDateString("fr-FR", {day:"2-digit",month:"2-digit",timeZone:"UTC"});
@@ -139,14 +141,14 @@ function dashboard() {
   const rows = data.usage;
   const count = state => data.keys.filter(k => k.state === state).length;
   const admin = isAdmin();
-  if (rows === null) {
+  if (!rows || !rows.length) {
     return heading(admin ? "Vue d’ensemble" : "Bonjour, " + esc(user.name.split(" ")[0]),
-      "Consommation indisponible", admin ? button("people","Gérer les utilisateurs","people","primary") :
+      rows === null ? "Consommation indisponible" : "Aucune activité enregistrée sur cette période", admin ? button("people","Gérer les utilisateurs","people","primary") :
         button("wizard","Configurer un agent","arrow","primary")) +
       `<div class="grid"><section class="card stack"><h2>Clés actives</h2><strong>${count("active")}</strong></section>
         <section class="card stack"><h2>Limites</h2><p>${admin ? "Profil étudiant" : "Votre compte"} ·
         ${admin ? data.profile.rpm : user.rpm} requêtes et ${num(admin ? data.profile.tpm : user.tpm)} tokens par minute</p>
-        <small>Solde de la fenêtre indisponible</small></section></div>`;
+        <small>${data.window ? "Fenêtre de 60 secondes" : "Solde de la fenêtre indisponible"}</small></section></div>`;
   }
   const totals = `<div class="metrics">
     ${metric("Requêtes", num(sum(rows,"requests")), "request", "", `${sum(rows,"errors")} erreur${sum(rows,"errors") > 1 ? "s" : ""} API`)}
@@ -159,24 +161,26 @@ function dashboard() {
     <div class="split">Clés actives <strong>${count("active")}</strong></div>
     <div class="split">Expirées / révoquées <strong>${count("expired")} / ${count("revoked")}</strong></div>
     <div class="split">Refus de connexion <strong>${data.denied}</strong></div>
-    <div class="split">Dépassements de quota <strong>${sum(rows,"exceeded")}</strong></div>
+    <div class="split">Dépassements de quota <strong>${simulated() ? sum(rows,"exceeded") : "Indisponible"}</strong></div>
     <div class="divider"><small>Latence, débit et état des services réels</small><p>Indisponibles</p></div>
-    <div class="actions"><a href="http://127.0.0.1:3000" target="_blank" rel="noopener noreferrer">Grafana ↗</a>
-      <a href="http://127.0.0.1:9090" target="_blank" rel="noopener noreferrer">Prometheus ↗</a></div></section>` :
+    ${simulated() ? `<div class="actions"><a href="http://127.0.0.1:3000" target="_blank" rel="noopener noreferrer">Grafana ↗</a>
+      <a href="http://127.0.0.1:9090" target="_blank" rel="noopener noreferrer">Prometheus ↗</a></div>` : ""}</section>` :
     `<section class="card summary"><div class="split"><h2>Mes quotas</h2>${badge("60 secondes","neutral")}</div>
-      ${quota("Requêtes", data.window.requests, user.rpm)}${quota("Tokens", data.window.tokens, user.tpm)}
+      ${data.window ? quota("Requêtes", data.window.requests, user.rpm) + quota("Tokens", data.window.tokens, user.tpm) :
+        `<p>${user.rpm} requêtes et ${num(user.tpm)} tokens par minute</p><small>Solde de la fenêtre indisponible</small>`}
       <small>Limites communes à vos deux agents.</small></section>`;
-  const breakdown = models.map(m => {
-    const subset = rows.filter(r => r.model === m.alias);
-    return `<tr><td><strong>${m.name}</strong></td><td>${num(sum(subset,"requests"))}</td>
+  const aliases = [...new Set(rows.map(r => r.model))];
+  const breakdown = aliases.map(alias => {
+    const subset = rows.filter(r => r.model === alias);
+    return `<tr><td><strong>${esc(alias.replace("local-qwen-", "qwen3:"))}</strong></td><td>${num(sum(subset,"requests"))}</td>
       <td>${num(sum(subset,"input"))}</td><td>${num(sum(subset,"output"))}</td><td>${num(sum(subset,"errors"))}</td></tr>`;
   });
   return heading(admin ? "Vue d’ensemble" : "Bonjour, " + esc(user.name.split(" ")[0]),
-    admin ? "Activité de la plateforme · 7 derniers jours" : "Votre activité sur les 7 derniers jours",
+    admin ? (data.scope || "Activité de la plateforme") + " · 7 derniers jours" : "Votre activité sur les 7 derniers jours",
     admin ? button("people","Gérer les utilisateurs","people","primary") :
       button("wizard","Configurer un agent","arrow","primary")) + totals +
     `<div class="grid dash">${chart()}${panel}</div>
-    <section class="card stack activity"><div class="split"><h2>Activité par modèle</h2>${badge("Données simulées","neutral")}</div>
+    <section class="card stack activity"><div class="split"><h2>Activité par modèle</h2>${badge(usageLabel(),"neutral")}</div>
     ${table(["Modèle","Requêtes","Entrée","Sortie","Erreurs"], breakdown)}</section>`;
 }
 

@@ -9,6 +9,7 @@ from pathlib import Path
 
 import httpx
 
+from .activity import daily_activity
 from .gateway import Unavailable, Uncertain
 from .store import MODELS, digest
 
@@ -101,6 +102,7 @@ class LiteLLMClient:
             raise ValueError("Transport de test invalide.")
         self._credential = credential
         self._transport = transport
+        self.source = "mock" if transport is not None else "litellm"
         self._tls = ssl.create_default_context(cafile=str(ca_file) if ca_file else None)
 
     def _request(self, method, path, fields, *, missing=False):
@@ -155,6 +157,9 @@ class LiteLLMClient:
         ):
             raise Uncertain
         return row
+
+    def activity(self, owner, start):
+        return daily_activity(self._request, identity(owner), start)
 
     def confirm_identity(self, user):
         expected = policy(user)

@@ -7,6 +7,7 @@ import tempfile
 import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import httpx
@@ -72,6 +73,78 @@ class IntegrationTests(unittest.TestCase):
         return (client or self.client).post(
             path, json={"id": secrets.token_hex(16), **extra}
         )
+
+    def activity_page(self, uid, page=1, pages=1):
+        day = datetime.now(UTC).date() - timedelta(days=page - 1)
+        values = {
+            "api_requests": 3,
+            "prompt_tokens": 10,
+            "completion_tokens": 15,
+            "failed_requests": 1,
+        }
+        details = {"metrics": values, "metadata": {"secret": self.credential}}
+        return {
+            "metadata": {"page": page, "total_pages": pages, "has_more": page < pages},
+            "results": [
+                {
+                    "date": day.isoformat(),
+                    "metrics": values,
+                    "breakdown": {
+                        "entities": {uid: details},
+                        "model_groups": {MODELS[0]: details},
+                        "api_keys": {self.credential: details},
+                    },
+                }
+            ],
+        }
+
+    def test_paged_activity_and_scoped_admin_totals(self):
+        self.assertEqual(self.post().status_code, 200)
+        other, bob = self.login("bob")
+        self.assertEqual(self.post(client=other).status_code, 200)
+        self.proxy.activity[self.uid] = [
+            self.activity_page(self.uid, p, 2) for p in (1, 2)
+        ]
+        self.proxy.activity[identity(bob)] = [self.activity_page(identity(bob))]
+        response = self.client.get("/api/dashboard")
+        self.assertNotIn(self.credential, response.text)
+        data = response.json()
+        self.assertEqual(data["source"], "mock")
+        self.assertIsNone(data["window"])
+        self.assertIsNone(data["online"])
+        self.assertEqual(len(data["usage"]), 2)
+        self.assertEqual(data["usage"][0]["input"], 10)
+        self.assertNotIn("exceeded", data["usage"][0])
+        calls = [c[2] for c in self.proxy.calls if c[1] == "/user/daily/activity"]
+        self.assertEqual([c["user_id"] for c in calls], [self.uid, self.uid])
+        self.assertEqual([c["page"] for c in calls], ["1", "2"])
+        admin, _ = self.login("admin")
+        result = admin.get("/api/dashboard").json()
+        self.assertEqual(sum(r["requests"] for r in result["usage"]), 9)
+        self.proxy.activity.pop(identity(bob))
+        self.assertIsNone(admin.get("/api/dashboard").json()["usage"])
+
+    def test_activity_rejects_foreign_or_incomplete_pages(self):
+        self.assertEqual(self.post().status_code, 200)
+        self.proxy.activity[self.uid] = [
+            self.activity_page(identity(secrets.token_hex(16)))
+        ]
+        self.assertIsNone(self.client.get("/api/dashboard").json()["usage"])
+        self.proxy.activity[self.uid] = [
+            self.activity_page(self.uid, 1, 2),
+            self.activity_page(self.uid, 1, 2),
+        ]
+        self.assertIsNone(self.client.get("/api/dashboard").json()["usage"])
+        self.proxy.activity[self.uid] = [self.activity_page(self.uid)]
+        self.proxy.activity[self.uid][0]["results"][0]["metrics"]["prompt_tokens"] = -1
+        self.assertIsNone(self.client.get("/api/dashboard").json()["usage"])
+        self.proxy.activity[self.uid] = [
+            {
+                "results": [],
+                "metadata": {"page": 1, "total_pages": 0, "has_more": False},
+            }
+        ]
+        self.assertEqual(self.client.get("/api/dashboard").json()["usage"], [])
 
     def test_explicit_mode_and_store_separation(self):
         self.assertEqual(self.client.get("/health").json(), {"mode": "litellm"})
@@ -198,7 +271,9 @@ class IntegrationTests(unittest.TestCase):
         self.assertEqual(self.post().status_code, 409)
         keys = self.client.get("/api/keys").json()
         self.assertEqual([k["state"] for k in keys], ["uncertain", "revoked"])
-        self.assertEqual(self.post(f"/api/keys/{keys[0]['alias']}/reconcile").status_code, 200)
+        self.assertEqual(
+            self.post(f"/api/keys/{keys[0]['alias']}/reconcile").status_code, 200
+        )
         self.assertEqual(self.post().status_code, 200)
 
     def test_profile_changes_and_readback(self):
@@ -224,7 +299,7 @@ class IntegrationTests(unittest.TestCase):
             if request.url.path == "/user/new":
                 self.proxy.failure = None
                 self.proxy.respond(request.url.path, json.loads(request.content))
-                raise httpx.ReadTimeout('Réponse perdue')
+                raise httpx.ReadTimeout("Réponse perdue")
 
         self.proxy.failure = lost
         self.assertEqual(self.post().status_code, 503)
