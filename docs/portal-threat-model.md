@@ -26,4 +26,4 @@ Les données de démonstration sont fictives. Un acteur qui contrôle le compte 
 | Données partielles ou attribuées à autrui | Validation des entités, des totaux et de la pagination | Qualifier les agrégats bêta et leur délai de consolidation |
 | Exposition de l’administration | Liste des sept routes du client et séparation des origines | Tester les refus Nginx et l’isolation réseau avant ouverture |
 
-L’[ADR 0010](adr/0010-portal-litellm-integration.md) décrit les frontières. Le [rapport hors ligne](portal-integration-validation.md) distingue les contrôles exécutés de la recette à autoriser.
+L’[ADR 0010](adr/0010-portal-litellm-integration.md) décrit les frontières. Le [rapport hors ligne](portal-integration-validation.md) et la [recette administrative isolée](portal-admin-recipe-report.md) documentent les contrôles exécutés et les limites restantes.

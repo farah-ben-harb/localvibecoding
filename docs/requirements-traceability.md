@@ -67,7 +67,7 @@ Les objectifs de la [qualification GPU](gpu-deployment-guide.md#recette-à-30-ut
 
 | ID | Critère | Preuve | Statut |
 |---|---|---|---|
-| SS09 | Origine fixe, TLS, liste de routes, erreurs expurgées | [Contrats HTTP](../portal/tests/test_litellm.py) | Transport simulé |
-| SS10 | Identité stable, droits, clé unique, rotation, reprise | [Tests d’intégration](../portal/tests/test_integration.py) | Transport simulé |
-| SS11 | Agrégats individuels, pagination et données absentes | [Projection](../portal/activity.py) | Réponses fictives |
-| SS12 | Cumul après rotation et séparation réseau | [Protocole](portal-integration-acceptance.md) | Recette réelle en attente |
+| SS09 | Origine fixe, TLS, liste de routes, erreurs expurgées | [Contrats HTTP](../portal/tests/test_litellm.py) | TLS et refus vérifiés en [recette isolée](portal-admin-recipe-report.md) |
+| SS10 | Identité stable, droits, clé unique, rotation, reprise | [Tests d’intégration](../portal/tests/test_integration.py) | Cycle de vie réel, rotation concurrente et réponse perdue |
+| SS11 | Agrégats individuels, pagination et données absentes | [Projection](../portal/activity.py) | Réponses fictives et lecture réelle sans consommation |
+| SS12 | Cumul après rotation et séparation réseau | [Protocole](portal-integration-acceptance.md) | Séparation locale vérifiée, cumul en attente d’autorisation |

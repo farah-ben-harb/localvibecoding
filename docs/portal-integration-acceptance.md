@@ -2,6 +2,8 @@
 
 Protocole validé pour [l’issue #23](https://github.com/farah-ben-harb/localvibecoding/issues/23). Les étapes ci-dessous décrivent une cible. Les [contrats hors ligne](portal-integration-validation.md) sont validés avec des réponses simulées. Les contrats et restrictions sont détaillés dans [l’ADR 0010](adr/0010-portal-litellm-integration.md).
 
+Le [rapport de recette administrative](portal-admin-recipe-report.md) consigne les résultats du 30 décembre 2026 et les adaptations du lanceur local. La qualification des quotas reste soumise à un accord distinct.
+
 ## Configuration de recette proposée
 
 Le [worktree d’intégration](../portal/) utilise un environnement Python indépendant, une configuration dédiée et un répertoire temporaire privé par exécution. Le portail de démonstration garde ses comptes et sa base. Aucune copie des données du laboratoire. Les ports suivants sont des propositions à contrôler avant lancement. En cas de conflit, interrompre la préparation.

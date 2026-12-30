@@ -1,5 +1,7 @@
 # Rapport de validation hors ligne · Phase 11 bis
 
+Le [rapport de recette administrative isolée](portal-admin-recipe-report.md) couvre les essais ultérieurs sur LiteLLM et PostgreSQL.
+
 [Issue #23](https://github.com/farah-ben-harb/localvibecoding/issues/23) · [PR #24](https://github.com/farah-ben-harb/localvibecoding/pull/24) · [Contrats HTTP et workflow](portal-litellm-client.md)
 
 ## Périmètre
