@@ -27,6 +27,8 @@ Les services écoutent sur `127.0.0.1`. Les clients ouvrent des processus MCP pa
 |---|---|---|
 | 11434 | Ollama | HTTP local, modèle chargé à la demande |
 | 4000 | LiteLLM | HTTP et SSE, clé virtuelle pour l’inférence |
+| 4001 | Adaptateur Desktop Chat local | Texte via Messages, profil actif sur le poste qualifié |
+| 4002 | Adaptateur Desktop Code expérimental | Outils contrôlés via Messages, profil inactif et port fermé après les essais |
 | 5432 | PostgreSQL | Protocole PostgreSQL, SCRAM-SHA-256 |
 | 9108 | Exporteur | HTTP, compteurs techniques sans clé |
 | 9090 | Prometheus | HTTP, requêtes PromQL et alertes |
@@ -44,6 +46,8 @@ Le client de vérification contacte LiteLLM 1.115.0 via Uvicorn sur `http://127.
 La configuration YAML gère les routes. LiteLLM lit `DATABASE_URL` au démarrage et utilise Prisma pour accéder à PostgreSQL 17.12 sur `127.0.0.1:5432`. La base `litellm` conserve les identités, les restrictions et les compteurs d’usage. Le compte `litellm_app` possède cette seule base. Le serveur charge ses secrets depuis DPAPI.
 
 Les profils OpenCode et Claude Code disposent chacun d’une clé virtuelle et d’un seul alias autorisé. Le filtre réserve les routes de création et de révocation à la clé maître. La [procédure IAM](iam-and-virtual-keys.md) décrit les limites et la rotation.
+
+Les [adaptateurs Desktop](agents/claude-desktop.md) sont propres au poste de qualification. Ils traduisent l’identifiant du sélecteur en `local-qwen-1.7b` et transmettent les requêtes à LiteLLM sur 4000. Le client Code lance le serveur MCP en stdio. Le modèle propose un appel, le client contrôle la permission et le serveur exécute l’outil. Les deux ports Desktop sont distincts du portail.
 
 ### Séquence d’inférence
 

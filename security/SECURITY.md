@@ -78,3 +78,9 @@ Les workflows GitHub Actions utilisent des runners hébergés avec lecture seule
 ## Portail Self-Service AI
 
 Le [modèle de menace](../docs/portal-threat-model.md) et le [rapport de validation](../docs/portal-validation.md) couvrent le périmètre simulé. Réserver la base SQLite à un compte local de confiance. Les identités et secrets du laboratoire restent hors du portail. Toute ouverture réseau, intégration SSO ou connexion réelle à LiteLLM nécessite une autorisation distincte.
+
+## Profils Desktop locaux
+
+Séparer les clés Chat et Code, les limiter au modèle local et les remettre à l’application par un assistant d’authentification protégé par DPAPI. Garder les ports 4001 et 4002 sur la boucle locale. Le profil Code est désactivé après les essais. Vérifier la révocation de sa clé et la fermeture du port 4002.
+
+Limiter Code à un dossier fictif, à un outil autorisé par scénario et au mode Manuel. Les permissions de fichiers sous Windows ne constituent pas une isolation des commandes shell. Les garder interdites dans ce profil. Le serveur MCP n’a besoin d’aucun accès GitHub pour le résumé. Un texte JSON produit par le modèle ne doit jamais déclencher une action. Voir la [qualification Desktop](../docs/agents/claude-desktop.md) et les [limites d’isolation MCP](../docs/mcp-security.md).

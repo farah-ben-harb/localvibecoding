@@ -5,6 +5,8 @@
 
 **Run two coding agents on the same local model and see which tasks each one solves.**
 
+Claude Code CLI is the primary agent, with OpenCode as an alternative and Claude Desktop as a companion for text chat. The [Desktop qualification](docs/agents/claude-desktop.md) verified a read-only MCP round trip. Both file-read attempts returned JSON text without executing the tool. The experimental Code profile is inactive.
+
 LocalVibeCoding AI runs OpenCode and Claude Code on your own hardware. Both agents use LiteLLM to reach Qwen3 models served by Ollama. For each task, the agents start in separate workspaces with identical input files and tool permissions. An [independent evaluator](benchmarks/agents/evaluator.py) checks the files, tool calls, and final answers.
 
 [Quick start](#quick-start) · [Architecture](#architecture) · [Benchmark results](#benchmark-results) · [Documentation](#documentation)
@@ -75,6 +77,8 @@ Services listen on `127.0.0.1`. Inference stays local. Optional GitHub reads req
 ### Test environment and limits
 
 The [validated setup](docs/final-validation.md) ran on Windows 11 with an Intel Core i7-1165G7, 24 GiB of RAM, and an NVIDIA MX350 with 2 GiB of VRAM. Three attempts per task give a limited picture of agent performance. The four-user test was suspended before it began because less than 4 GiB of RAM was available. The [Ubuntu GPU deployment and 30-user load test](docs/gpu-deployment-guide.md) are planned.
+
+The [machine 5 agent protocol](docs/machine5-agent-benchmark.md) defines a future comparison of larger models with vLLM. It separates model quality, tool execution, and GPU capacity.
 
 ## Self-Service AI Portal
 

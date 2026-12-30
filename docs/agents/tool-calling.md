@@ -15,3 +15,7 @@ Le 1.7B a d’abord répondu sans outil. Une formulation explicite a produit un 
 Les modèles annoncent le support des outils. Le contexte effectif observé est de 4096 tokens pour les deux. La passerelle plafonne les sorties à 256 tokens. Le support annoncé ne garantit pas la sélection correcte d’un outil. Le 1.7B annonce la désactivation du thinking, tandis que le 4B expose uniquement le niveau actif. Des marqueurs de raisonnement ont persisté dans les réponses malgré les paramètres de désactivation.
 
 La [phase 5 bis](../phase5-validation.md#phase-5-bis--28-décembre-2026) a validé le cycle Anthropic avec le 1.7B et les outils MCP des deux clients. Le résultat initial du 4B reste celui décrit ci-dessus.
+
+## Cas Desktop
+
+Le [test Desktop](claude-desktop.md#code-et-mcp-en-lecture-seule) illustre la différence entre découverte, appel et exécution. Le connecteur affichait un outil, mais l’adaptateur a dû fournir son schéma local lorsqu’il manquait dans la requête. Seul un bloc `tool_use` validé, suivi d’une autorisation, d’un événement MCP et du `tool_result` correspondant, permet de conclure à l’exécution. Le JSON textuel reçu pendant les deux essais de lecture reste une réponse ordinaire.
