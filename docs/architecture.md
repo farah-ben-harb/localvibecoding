@@ -154,3 +154,7 @@ Prometheus conserve les séries de supervision sur une courte durée. Les benchm
 3. Le backend exécute le modèle local et renvoie la réponse.
 4. Les métadonnées utiles sont enregistrées dans PostgreSQL et les métriques dans Prometheus.
 5. Grafana affiche les métriques sans exposer de service sur Internet.
+
+## Phase 11 — Portail en démonstration
+
+Le portail FastAPI utilise la boucle locale sur le port 8765, un stockage SQLite autonome et un simulateur HTTP. L’[ADR 0009](adr/0009-self-service-portal.md) décrit le parcours étudiant et la cible d’intégration. Les clients conserveront leur accès direct à LiteLLM après qualification. Le [guide de déploiement](portal-deployment.md) présente les prérequis du mode partagé.

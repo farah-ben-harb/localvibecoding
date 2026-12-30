@@ -49,3 +49,16 @@ Les objectifs de la [qualification GPU](gpu-deployment-guide.md#recette-à-30-ut
 | P01 | Qualité et disponibilité à 30 utilisateurs | vLLM, LiteLLM | 95 % de flux complets et 95 % de réponses conformes | Paliers progressifs sur la machine autorisée | CSV, JSON, verdicts | À confirmer |
 | P02 | Réactivité sous charge | Client, moteur | TTFT médian ≤ 5 s et P95 ≤ 30 s | Comparer avec et sans cache | Mesures du client et du moteur | À confirmer |
 | P03 | Budget GPU | vLLM | Cache KV sous 90 % en régime soutenu | Relever les deux GPU pour chaque palier | Séries par carte | À confirmer |
+
+## Phase 11 — Portail Self-Service AI
+
+| ID | Exigence | Preuve | Statut |
+|---|---|---|---|
+| SS01 | Environnement Windows autonome et cible Ubuntu | [ADR 0009](adr/0009-self-service-portal.md), [guide](portal-guide.md) | Démonstration Windows, cible documentée |
+| SS02 | Sessions, RBAC, CSRF, isolation et limites | [Tests](../portal/tests/test_portal.py) | Simulé, OIDC à autoriser |
+| SS03 | Modèles autorisés et mesures | [Catalogue](../portal/catalog.py), [résultats](../benchmarks/models/results/benchmark_report.md) | Disponibilité simulée, mesures historiques réelles |
+| SS04 | Secret unique, propriété, rotation, doublons et reprise | [Clés](../portal/keys.py), [tests](../portal/tests/test_portal.py) | Simulé |
+| SS05 | Limites cumulées après rotation | [Compteurs](../portal/gateway.py), test_quota_across_renewals | Simulé, qualification LiteLLM requise |
+| SS06 | Deux agents, trois systèmes, même clé | [Assistant](../portal/wizard.py), test_both_agents_same_key | Configurations testées, clients réels en attente |
+| SS07 | Activité, gestion des comptes, supervision et audit | [Tableaux de bord](../portal/dashboard.py), test_dashboard_and_admin | Simulé, métriques réelles indisponibles |
+| SS08 | Sécurité, CI, validation et recette | [Rapport](portal-validation.md), [protocole](portal-acceptance.md) | Contrôles locaux, recette réelle soumise à accord |
