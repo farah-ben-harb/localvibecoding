@@ -45,11 +45,30 @@ def run():
     proof = os.environ.pop("TRIAL_CHANNEL").encode()
     stop = Path(os.environ.pop("TRIAL_STOP"))
     quotas = os.environ.pop("TRIAL_QUOTAS", "") == "1"
+    port = int(os.environ.pop("TRIAL_PORT", "4101"))
+    if port not in (4101, 4104):
+        raise RuntimeError("port")
+    coordination = None
+    if "TRIAL_REDIS_PASSWORD" in os.environ:
+        from .coordination import connection, probe
+
+        coordination = connection(
+            os.environ["TRIAL_REDIS_CA"], os.environ["TRIAL_REDIS_PASSWORD"]
+        )
+        marker = os.environ.pop("TRIAL_REDIS_MARKER")
+        if not probe(coordination, marker):
+            raise RuntimeError("coordination")
 
     async def filtered(scope, receive, send):
         if not permitted(scope, proof, quotas=quotas):
             return await Response(status_code=403)(scope, receive, send)
         if scope["type"] == "http":
+            if (
+                coordination
+                and (scope["method"], scope["path"]) in QUOTA_ROUTES
+                and not await asyncio.to_thread(probe, coordination, marker)
+            ):
+                return await Response(status_code=503)(scope, receive, send)
             scope = {
                 **scope,
                 "headers": [
@@ -66,7 +85,7 @@ def run():
         uvicorn.Config(
             filtered,
             host="127.0.0.1",
-            port=4101,
+            port=port,
             ws="none",
             proxy_headers=False,
             access_log=False,
@@ -75,7 +94,11 @@ def run():
             loop="asyncio",
         )
     )
-    server.run()
+    try:
+        server.run()
+    finally:
+        if coordination:
+            coordination.close()
     if not server.started:
         raise RuntimeError
 

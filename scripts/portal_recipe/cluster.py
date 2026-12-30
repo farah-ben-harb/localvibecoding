@@ -22,7 +22,7 @@ PACKAGES = ROOT / (
     ".venv312/Lib/site-packages" if WINDOWS else ".venv312/lib/python3.12/site-packages"
 )
 CACHE = ROOT / "artifacts/prisma"
-PORTS = (55433, 4101, 4102, 4103, 8766, 11436)
+PORTS = (55433, 4101, 4102, 4103, 4104, 8766, 11436, 46379)
 MINIMUM = 4 * 1024**3
 
 

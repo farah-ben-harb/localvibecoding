@@ -15,6 +15,7 @@ from starlette.testclient import TestClient
 
 from scripts.portal_recipe.channels import Channels
 from scripts.portal_recipe.cluster import MINIMUM, Abort, Guard
+from scripts.portal_recipe.coordination import configuration, probe
 from scripts.portal_recipe.fixture import CHAT, MESSAGES, RESPONSES, Fixture, prompt
 from scripts.portal_recipe.proxy import permitted
 from scripts.portal_recipe.quotas import call, totals_match
@@ -130,6 +131,7 @@ class RecipeBoundaryTests(unittest.TestCase):
         trial = SimpleNamespace(
             guard=SimpleNamespace(check=lambda: None),
             channels=self.channel,
+            coordination=None,
             record=lambda *_: None,
         )
         key = {"secret": secrets.token_urlsafe(24)}
@@ -178,6 +180,34 @@ class RecipeBoundaryTests(unittest.TestCase):
                 {p.name for p in (Path(folder) / "portal-report").iterdir()},
                 {"trace.json", "report.md"},
             )
+
+    def test_redis_requires_tls_and_durable_counters(self):
+        config = configuration(Path("isolated"), "0" * 64)
+        for setting in (
+            "bind 127.0.0.1",
+            "protected-mode yes",
+            "port 0",
+            "tls-port 46379",
+            "appendonly yes",
+            "appendfsync always",
+            "aof-load-truncated no",
+            "maxmemory-policy noeviction",
+            "user default off",
+        ):
+            self.assertIn(setting, config.splitlines())
+        self.assertNotIn("+@all", config)
+
+    def test_admission_fails_when_coordination_cannot_be_verified(self):
+        marker = secrets.token_urlsafe(24)
+        self.assertTrue(probe(SimpleNamespace(get=lambda _: marker.encode()), marker))
+        self.assertFalse(probe(SimpleNamespace(get=lambda _: None), marker))
+        with patch(
+            "scripts.portal_recipe.coordination.redis.Redis.get", side_effect=OSError
+        ):
+            from scripts.portal_recipe.coordination import connection
+
+            with connection("unused", marker) as client:
+                self.assertFalse(probe(client, marker))
 
     def test_memory_threshold_latches(self):
         with patch("scripts.portal_recipe.cluster.psutil.virtual_memory") as memory:

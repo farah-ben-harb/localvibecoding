@@ -179,6 +179,8 @@ class Channels:
         self.service = service
         self.proof = proof
         self.events = []
+        self.worker_ports = (4101,)
+        self.dispatches = []
         self.key_checks = []
         self.generation_checks = []
         self.fixture = None
@@ -258,9 +260,13 @@ class Channels:
         if self.guard.low.is_set():
             return await Response(status_code=503)(scope, receive, send)
         options = {"params": fields} if method == "GET" else {"json": fields}
+        port = 4101
+        if path in (MESSAGES, CHAT):
+            port = self.worker_ports[len(self.dispatches) % len(self.worker_ports)]
+            self.dispatches.append(port)
         try:
             async with httpx.AsyncClient(
-                base_url=PROXY,
+                base_url=f"http://127.0.0.1:{port}",
                 trust_env=False,
                 follow_redirects=False,
                 timeout=9 if self.fixture else 4,

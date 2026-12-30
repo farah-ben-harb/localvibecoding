@@ -18,7 +18,7 @@ from portal.keys import recover_after_restart
 from portal.litellm import LiteLLMClient
 from portal.store import MODELS, Store, add_user
 
-from .channels import PORTAL, PROXY, Channels, Service, certificate
+from .channels import PORTAL, Channels, Service, certificate
 from .cluster import ROOT, Abort, Cluster, Guard, check_ports, listeners
 from .fixture import Fixture
 
@@ -77,13 +77,14 @@ def private_directory(root):
 
 
 class Trial:
-    def __init__(self, root, guard, *, quotas=False):
+    def __init__(self, root, guard, *, quotas=False, redis_mode=False):
         self.guard = guard
         self.initial_mib = guard.check() // 1024**2
         self.root = root
         self.cluster = Cluster(root, guard)
-        self.proxy = None
-        self.proxy_ready = False
+        self.workers = {}
+        self.ready = set()
+        self.coordination = None
         self.services = []
         self.portal = None
         self.store = Store(root / "portal.sqlite3")
@@ -120,6 +121,27 @@ class Trial:
             if quotas
             else CONFIG
         )
+        if redis_mode:
+            from .coordination import Coordination
+
+            self.coordination = Coordination(self)
+            self.channels.worker_ports = (4101, 4104)
+            config = config.replace(
+                "general_settings:",
+                """general_settings:
+  fail_closed_rate_limit_enforcement: true
+  coordination_redis:
+    host: 127.0.0.1
+    port: 46379
+    username: coordination
+    password: os.environ/TRIAL_REDIS_PASSWORD
+    ssl: true
+    ssl_cert_reqs: required
+    ssl_check_hostname: true
+    ssl_ca_certs: os.environ/TRIAL_REDIS_CA
+    socket_connect_timeout: 0.5
+    socket_timeout: 0.7""",
+            )
         self.config.write_text(config, encoding="utf-8")
 
     def record(self, step, status):
@@ -146,28 +168,36 @@ class Trial:
             TRIAL_QUOTAS="1" if self.channels.fixture else "0",
             GRACEFUL_SHUTDOWN_TIMEOUT="8",
         )
-        self.proxy = subprocess.Popen(
-            [sys.executable, "-m", "scripts.portal_recipe.proxy"],
-            cwd=ROOT,
-            env=env,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
+        if self.coordination:
+            env.update(self.coordination.options())
+        for port in self.channels.worker_ports:
+            self.guard.check()
+            self.workers[port] = subprocess.Popen(
+                [sys.executable, "-m", "scripts.portal_recipe.proxy"],
+                cwd=ROOT,
+                env=dict(env, TRIAL_PORT=str(port)),
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        for port, process in self.workers.items():
+            self.wait_ready(port, process)
+
+    def wait_ready(self, port, process):
         with httpx.Client(
-            base_url=PROXY,
+            base_url=f"http://127.0.0.1:{port}",
             trust_env=False,
             timeout=1,
             headers={"x-trial-channel": self.proof},
         ) as client:
             for _ in range(960):
                 self.guard.check()
-                if self.proxy.poll() is not None:
+                if process.poll() is not None:
                     raise Abort("arrêt du proxy")
                 try:
                     if client.get("/health/liveliness").status_code == 200:
-                        self.proxy_ready = True
-                        self.record("LiteLLM 4101", 200)
+                        self.ready.add(port)
+                        self.record(f"LiteLLM {port}", 200)
                         return
                 except httpx.TransportError:
                     pass
@@ -175,22 +205,23 @@ class Trial:
         raise Abort("démarrage du proxy")
 
     def stop_proxy(self):
-        if self.proxy is not None and self.proxy.poll() is None:
-            if not self.proxy_ready and self.guard.low.is_set():
-                self.proxy.kill()
-                self.proxy.wait(timeout=10)
-                self.record("Interruption du démarrage du proxy", 1)
-                self.proxy = None
-                return
-            self.stop_file.touch()
+        self.stop_file.touch()
+        timeout = False
+        for port, process in self.workers.items():
+            if process.poll() is not None:
+                continue
+            if port not in self.ready and self.guard.low.is_set():
+                process.kill()
             try:
-                self.proxy.wait(timeout=25)
+                process.wait(timeout=25)
             except subprocess.TimeoutExpired:
-                self.proxy.kill()
-                self.proxy.wait(timeout=10)
-                raise Abort("délai d’arrêt du proxy")
-        self.proxy = None
-        self.proxy_ready = False
+                process.kill()
+                process.wait(timeout=10)
+                timeout = True
+        self.workers.clear()
+        self.ready.clear()
+        if timeout:
+            raise Abort("délai d’arrêt du proxy")
 
     def start_portal(self):
         self.guard.check()
@@ -210,6 +241,10 @@ class Trial:
         self.guard.check()
         self.public, self.tls = certificate(self.root)
         self.serve(self.channels.provider, 11436)
+        if self.coordination:
+            self.phase = "coordination Redis"
+            self.coordination.start()
+        self.phase = "démarrage LiteLLM"
         self.start_proxy()
         self.serve(self.channels.admin, 4102, self.tls)
         self.serve(self.channels.agents, 4103)
@@ -226,6 +261,16 @@ class Trial:
     def check_listeners(self):
         observed = listeners()
         expected = {55433, 4101, 4102, 4103, 8766, 11436}
+        if self.coordination:
+            expected.update({4104, 46379})
+            owners = {port: pid for _, port, pid in observed}
+            if any(
+                owners.get(port) != process.pid
+                for port, process in self.workers.items()
+            ):
+                raise Abort("workers inattendus")
+            if owners.get(46379) != self.coordination.server.pid:
+                raise Abort("Redis inattendu")
         if {p for _, p, _ in observed} != expected or any(
             ip != "127.0.0.1" for ip, _, _ in observed
         ):
@@ -246,8 +291,8 @@ class Trial:
     def cleanup_keys(self):
         if (
             not hasattr(self, "gateway")
-            or not self.proxy
-            or self.proxy.poll() is not None
+            or 4101 not in self.workers
+            or self.workers[4101].poll() is not None
         ):
             return
         with self.store.transaction() as db:
@@ -284,6 +329,7 @@ class Trial:
             ("clients", self.close_clients),
             *(("canal", service.stop) for service in reversed(self.services)),
             ("proxy", self.stop_proxy),
+            ("Redis", self.coordination.stop if self.coordination else None),
             ("cluster", self.cluster.stop),
         ]:
             if action is None:
@@ -332,6 +378,7 @@ class Trial:
             "minimum_mib": self.guard.minimum // 1024**2,
             "steps": self.steps,
             "events": self.channels.events,
+            "workers": self.channels.dispatches,
             "key_checks": self.channels.key_checks,
             "generation_checks": self.channels.generation_checks,
         }
@@ -361,9 +408,12 @@ def main():
         signal.signal(signal.SIGTERM, signal.default_int_handler)
     elif sys.platform != "win32":
         raise Abort("plateforme non prise en charge")
-    if sys.argv[1:] not in ([], ["--quotas"]):
+    if sys.argv[1:] not in ([], ["--quotas"], ["--quotas", "--redis"]):
         raise Abort("option non reconnue")
-    quotas = sys.argv[1:] == ["--quotas"]
+    quotas = "--quotas" in sys.argv[1:]
+    redis_mode = "--redis" in sys.argv[1:]
+    if redis_mode and sys.platform != "linux":
+        raise Abort("Redis réservé au runner Linux")
     if sys.platform == "linux" and not quotas:
         raise Abort("qualification explicite requise")
     logging.disable(logging.CRITICAL)
@@ -376,7 +426,7 @@ def main():
         ) as folder:
             root = Path(folder)
             private_directory(root)
-            trial = Trial(root, guard, quotas=quotas)
+            trial = Trial(root, guard, quotas=quotas, redis_mode=redis_mode)
             status = "échec"
             try:
                 trial.start()

@@ -53,6 +53,8 @@ def call(trial, agents, key, label, route, model, expected):
     status = response.status_code
     received = len(trial.channels.fixture.calls) - before
     trial.record(label, [status, received])
+    if trial.coordination:
+        trial.record("Worker " + label, trial.channels.dispatches[-1])
     if received != int(status == 200):
         raise Abort("Transmission inattendue " + label)
     verify(trial, "Contrôle " + label, response, expected)
@@ -247,6 +249,8 @@ def exercise(trial):
     b = rotate(trial, agents, clients["beta"], b, "TPM")
     tpm = call(trial, agents, b, "B TPM après rotation", CHAT, MODELS[0], (429, 200))
     within(trial, start, "rotations")
+    if trial.coordination:
+        trial.coordination.counters()
     if rpm != 429 or tpm != 429:
         trial.record("Blocage après rotation", [rpm, tpm])
     next_window(trial, start)
@@ -259,6 +263,17 @@ def exercise(trial):
     call(trial, agents, b, "B nouvelle fenêtre 1", CHAT, MODELS[0], (200,))
     call(trial, agents, b, "B nouvelle fenêtre 2", CHAT, MODELS[0], (200,))
     call(trial, agents, b, "B avant redémarrage", CHAT, MODELS[0], (429,))
+    if trial.coordination:
+        trial.phase = "panne Redis"
+        trial.coordination.stop(crash=True)
+        call(trial, agents, a, "A Redis indisponible", CHAT, MODELS[0], (503,))
+        call(trial, agents, b, "B Redis indisponible", CHAT, MODELS[0], (503,))
+        trial.coordination.start(recover=True)
+        trial.coordination.counters()
+        call(trial, agents, a, "A après reprise Redis", CHAT, MODELS[0], (429,))
+        call(trial, agents, b, "B après reprise Redis", CHAT, MODELS[0], (429,))
+        within(trial, start, "reprise Redis")
+        trial.phase = "redémarrage"
     trial.stop_proxy()
     trial.start_proxy()
     trial.check_listeners()
@@ -269,6 +284,11 @@ def exercise(trial):
         trial, agents, b, "B après redémarrage", CHAT, MODELS[0], (200, 429)
     )
     within(trial, start, "redémarrage")
+    if trial.coordination:
+        trial.phase = "expiration"
+        next_window(trial, start)
+        call(trial, agents, a, "A après expiration", MESSAGES, MODELS[0], (200,))
+        call(trial, agents, b, "B après expiration", CHAT, MODELS[0], (200,))
     statistics(
         trial,
         clients,
