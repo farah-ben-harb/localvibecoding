@@ -2,7 +2,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from . import auth, catalog
+from . import auth, catalog, keys
 from .gateway import SimulatedGateway
 
 ORIGIN = "http://127.0.0.1:8765"
@@ -10,6 +10,7 @@ ORIGIN = "http://127.0.0.1:8765"
 
 def create_app(store, origin=ORIGIN, gateway=None):
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    keys.initialize(store)
     app.state.store = store
     app.state.gateway = gateway or SimulatedGateway(store)
     app.state.secure = origin.startswith("https://")
@@ -18,23 +19,35 @@ def create_app(store, origin=ORIGIN, gateway=None):
     async def protect(request: Request, call_next):
         headers = request.headers
         if headers.get("host") != origin.split("://")[1] or (
-                headers.get("origin", origin) != origin or headers.get("sec-fetch-site") == "cross-site"):
+            headers.get("origin", origin) != origin
+            or headers.get("sec-fetch-site") == "cross-site"
+        ):
             return JSONResponse({"detail": "Origine refusée."}, 403)
         if request.method not in ("GET", "HEAD"):
-            if headers.get("origin") != origin or headers.get("content-type") != "application/json":
+            if (
+                headers.get("origin") != origin
+                or headers.get("content-type") != "application/json"
+            ):
                 return JSONResponse({"detail": "Requête refusée."}, 403)
             size = headers.get("content-length", "")
-            if not size.isascii() or not size.isdigit() or len(size) > 5 or int(size) > 8192:
+            if (
+                not size.isascii()
+                or not size.isdigit()
+                or len(size) > 5
+                or int(size) > 8192
+            ):
                 return JSONResponse({"detail": "Taille invalide."}, 413)
         response = await call_next(request)
-        response.headers.update({
-            "Cache-Control": "no-store",
-            "X-Content-Type-Options": "nosniff",
-            "Referrer-Policy": "no-referrer",
-            "Cross-Origin-Resource-Policy": "same-origin",
-            "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; "
-                                       "form-action 'self'; object-src 'none'",
-        })
+        response.headers.update(
+            {
+                "Cache-Control": "no-store",
+                "X-Content-Type-Options": "nosniff",
+                "Referrer-Policy": "no-referrer",
+                "Cross-Origin-Resource-Policy": "same-origin",
+                "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; "
+                "form-action 'self'; object-src 'none'",
+            }
+        )
         return response
 
     @app.exception_handler(RequestValidationError)
@@ -47,4 +60,5 @@ def create_app(store, origin=ORIGIN, gateway=None):
 
     app.include_router(auth.router)
     app.include_router(catalog.router)
+    app.include_router(keys.router)
     return app
