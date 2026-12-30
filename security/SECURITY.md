@@ -84,3 +84,7 @@ Le [modèle de menace](../docs/portal-threat-model.md) et le [rapport de validat
 Séparer les clés Chat et Code, les limiter au modèle local et les remettre à l’application par un assistant d’authentification protégé par DPAPI. Garder les ports 4001 et 4002 sur la boucle locale. Le profil Code est désactivé après les essais. Vérifier la révocation de sa clé et la fermeture du port 4002.
 
 Limiter Code à un dossier fictif, à un outil autorisé par scénario et au mode Manuel. Les permissions de fichiers sous Windows ne constituent pas une isolation des commandes shell. Les garder interdites dans ce profil. Le serveur MCP n’a besoin d’aucun accès GitHub pour le résumé. Un texte JSON produit par le modèle ne doit jamais déclencher une action. Voir la [qualification Desktop](../docs/agents/claude-desktop.md) et les [limites d’isolation MCP](../docs/mcp-security.md).
+
+## Benchmark Linux
+
+Réserver une pile distincte et un espace réseau limité à la boucle locale. Le [lanceur](../benchmarks/agents/README.md#linux--préparation-hors-ligne) exige un compte sans privilèges et un tube privé pour le provisionnement des clés. Les clients reçoivent uniquement un jeton de relais valable pour la tentative. Vérifier la révocation des clés de test après chaque interruption. L’échantillonnage réseau ne garantit pas la détection des connexions brèves. Restreindre les accès au niveau du système et conserver les résultats hors des dossiers historiques.

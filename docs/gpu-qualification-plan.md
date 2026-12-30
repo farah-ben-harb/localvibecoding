@@ -21,9 +21,9 @@ Inventorier les répertoires de modèles mis à disposition sur la machine 5. Po
 
 ## Adapter les composants
 
-Le lanceur actuel dépend des Jobs Windows, de DPAPI, du verrou `msvcrt` et de la découverte de modèles Ollama. Préparer un adaptateur Linux avant toute exécution. Conserver les tâches, les schémas MCP et l’évaluateur Python. Remplacer le Job par un groupe de processus dédié, le verrou par `flock`, DPAPI par le gestionnaire de secrets approuvé et les chemins des clients par les exécutables Linux épinglés. Vérifier les profils vierges, les permissions et l’absence de clés GitHub dans l’environnement. Limiter les sorties réseau au loopback avec les contrôles du serveur.
+Le [lanceur Linux](../benchmarks/agents/linux_runner.py) conserve les tâches, les schémas MCP et l’évaluateur Python. Il utilise un groupe de processus dédié, un verrou `flock`, un tube privé pour le provisionnement et les exécutables Linux. Vérifier les profils vierges, les permissions et l’absence de clés GitHub dans l’environnement. Réserver un namespace réseau limité à la boucle locale et vérifier les [conditions d’exécution](../benchmarks/agents/README.md#linux--préparation-hors-ligne).
 
-Sur une instance LiteLLM séparée, conserver les routes Chat Completions et Messages, les restrictions de format et la base de compteurs. Pointer l’alias de test vers le serveur compatible OpenAI de vLLM sur `127.0.0.1:8000/v1`. Vérifier l’authentification, les quotas, le retour d’outil et le streaming sur les deux routes avant le benchmark. Éviter les accès directs des clients au moteur.
+Sur une instance LiteLLM séparée, conserver les routes Chat Completions et Messages, les restrictions de format et la base de compteurs. Pointer l’alias de test vers le serveur compatible OpenAI de vLLM sur `127.0.0.1:8000/v1` ou le port réservé. Vérifier l’authentification, les quotas, le retour d’outil et le streaming sur les deux routes avant le benchmark. Le relais local est le seul point d’accès des clients.
 
 ## Dimensionner vLLM
 

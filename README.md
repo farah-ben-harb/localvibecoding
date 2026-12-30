@@ -78,7 +78,7 @@ Services listen on `127.0.0.1`. Inference stays local. Optional GitHub reads req
 
 The [validated setup](docs/final-validation.md) ran on Windows 11 with an Intel Core i7-1165G7, 24 GiB of RAM, and an NVIDIA MX350 with 2 GiB of VRAM. Three attempts per task give a limited picture of agent performance. The four-user test was suspended before it began because less than 4 GiB of RAM was available. The [Ubuntu GPU deployment and 30-user load test](docs/gpu-deployment-guide.md) are planned.
 
-The [machine 5 agent protocol](docs/machine5-agent-benchmark.md) defines a future comparison of larger models with vLLM. It separates model quality, tool execution, and GPU capacity.
+The [machine 5 agent protocol](docs/machine5-agent-benchmark.md) defines a future comparison of larger models with vLLM. The [Linux runner](benchmarks/agents/README.md#linux--préparation-hors-ligne) prepares the trial plan offline and supports configurable local ports. GPU qualification is pending.
 
 ## Self-Service AI Portal
 

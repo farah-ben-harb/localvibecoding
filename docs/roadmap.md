@@ -107,4 +107,5 @@
 - [x] Documenter les [essais Desktop](agents/claude-desktop.md), le chat local et le cycle MCP en lecture seule.
 - [x] Conserver Claude Code CLI comme agent principal, OpenCode comme alternative et Desktop pour le chat.
 - [ ] Reprendre la qualification Code dans un espace fictif, en commençant par une lecture vérifiable.
-- [ ] Préparer le lanceur Linux et exécuter le [protocole machine 5](machine5-agent-benchmark.md) après réservation et autorisation.
+- [x] Préparer le [lanceur Linux](../benchmarks/agents/README.md#linux--préparation-hors-ligne) et ses tests hors ligne. [Issue #27](https://github.com/farah-ben-harb/localvibecoding/issues/27).
+- [ ] Qualifier les services et exécuter le [protocole machine 5](machine5-agent-benchmark.md) après réservation et autorisation.
