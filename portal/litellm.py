@@ -1,6 +1,7 @@
 """Client d’administration LiteLLM 1.115.0. Aucun chemin d’inférence."""
 
 import json
+import math
 import re
 import ssl
 import time
@@ -267,7 +268,8 @@ class LiteLLMClient:
         self.require_no_live_key(user["id"])
         if self.lookup(user["id"], alias):
             raise Uncertain
-        seconds = expires - int(time.time())
+        # LiteLLM démarre le délai à réception. Réserver une seconde de transit.
+        seconds = expires - math.ceil(time.time()) - 1
         if not 0 < seconds <= MAX_LIFETIME:
             raise Unavailable
         result = self._request(

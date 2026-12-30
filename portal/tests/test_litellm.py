@@ -24,6 +24,7 @@ class Proxy:
         self.failure = None
         self.secret = None
         self.activity = {}
+        self.clock = time.time
 
     def handle(self, request):
         path = request.url.path
@@ -71,7 +72,7 @@ class Proxy:
             )
         if path == "/key/generate":
             self.secret = "sk-" + secrets.token_urlsafe(24)
-            expiry = int(time.time()) + int(data["duration"][:-1])
+            expiry = int(self.clock()) + int(data["duration"][:-1])
             row = {
                 **data,
                 "expires": datetime.fromtimestamp(expiry, UTC).isoformat(),
@@ -197,6 +198,17 @@ class ClientTests(unittest.TestCase):
         self.assertEqual(params["max_parallel_requests"], 1)
         self.assertEqual(params["tpm_limit"], 1200)
         self.assertEqual(params["rpm_limit"], 4)
+
+    def test_duration_accounts_for_request_transit(self):
+        # Le proxy calcule l'expiration à réception, après le passage à la seconde suivante.
+        now = 1800000000
+        self.proxy.clock = lambda: now + 1.1
+        with patch("portal.litellm.time") as clock:
+            clock.time.side_effect = [now + 0.9, now + 1.2]
+            _, expires = self.client.issue(self.user, self.alias, now + 900)
+        self.assertLessEqual(expires, now + 900)
+        request = next(c[2] for c in self.proxy.calls if c[1] == "/key/generate")
+        self.assertEqual(request["duration"], "898s")
 
     def test_foreign_or_duplicate_keys_never_deleted(self):
         self.client.issue(self.user, self.alias, int(time.time()) + 600)
