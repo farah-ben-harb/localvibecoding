@@ -253,13 +253,21 @@ def exercise(trial):
     start = time.monotonic()
     concurrent(trial, agents, a)
     trial.phase = "redémarrage"
+    call(trial, agents, a, "A nouvelle fenêtre 2", CHAT, MODELS[0], (200,))
+    call(trial, agents, a, "A nouvelle fenêtre 3", CHAT, MODELS[0], (200,))
+    call(trial, agents, a, "A avant redémarrage", CHAT, MODELS[0], (429,))
     call(trial, agents, b, "B nouvelle fenêtre 1", CHAT, MODELS[0], (200,))
     call(trial, agents, b, "B nouvelle fenêtre 2", CHAT, MODELS[0], (200,))
     call(trial, agents, b, "B avant redémarrage", CHAT, MODELS[0], (429,))
     trial.stop_proxy()
     trial.start_proxy()
     trial.check_listeners()
-    restart = call(trial, agents, b, "B après redémarrage", CHAT, MODELS[0], (200, 429))
+    rpm_restart = call(
+        trial, agents, a, "A après redémarrage", CHAT, MODELS[0], (200, 429)
+    )
+    tpm_restart = call(
+        trial, agents, b, "B après redémarrage", CHAT, MODELS[0], (200, 429)
+    )
     within(trial, start, "redémarrage")
     statistics(
         trial,
@@ -277,7 +285,8 @@ def exercise(trial):
             (200,),
         )
         models(trial, agents, key, "Invalide " + name)
+    trial.phase = "verdict"
     if rpm != 429 or tpm != 429:
         raise Abort("Contournement par rotation")
-    if restart != 429:
+    if rpm_restart != 429 or tpm_restart != 429:
         raise Abort("Compteurs réinitialisés au redémarrage")

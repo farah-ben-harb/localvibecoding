@@ -35,6 +35,39 @@ def publish(result, secrets):
             "Les paires indiquent le code HTTP et le nombre d’appels au fournisseur pour les requêtes des agents. Les lignes de jetons indiquent les entrées et les sorties.",
         ]
     )
+    limits = [
+        event
+        for event in result.get("events", [])
+        if len(event) == 5 and event[2] == 429
+    ]
+    if limits:
+        lines.extend(
+            [
+                "",
+                "## Refus de débit",
+                "",
+                "| Route | Limite | Portée |",
+                "|---|---|---|",
+            ]
+        )
+        for event in limits:
+            lines.append(f"| {event[1]} | {event[3]} | {event[4] or 'indisponible'} |")
+    for name in ("alpha", "beta"):
+        rows = [value for label, value in result["steps"] if label == "Portail " + name]
+        if rows and rows[-1]:
+            lines.extend(
+                [
+                    "",
+                    f"## Tableau {name}",
+                    "",
+                    "| Modèle | Requêtes | Entrée | Sortie | Erreurs |",
+                    "|---|---:|---:|---:|---:|",
+                ]
+            )
+            for row in rows[-1]:
+                lines.append(
+                    f"| {row['model']} | {row['requests']} | {row['input']} | {row['output']} | {row['errors']} |"
+                )
     summary = "\n".join(lines) + "\n"
     if any(secret in trace or secret in summary for secret in secrets):
         raise Abort("rapport non expurgé")
