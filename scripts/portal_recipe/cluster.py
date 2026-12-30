@@ -183,7 +183,12 @@ def initialize(data, env, guard, password):
                 win32file.FlushFileBuffers(pipe)
                 win32file.CloseHandle(pipe)
                 pipe = None
-                if child.wait(timeout=45):
+                deadline = time.monotonic() + 45
+                while child.poll() is None:
+                    if guard.low.wait(0.2) or time.monotonic() > deadline:
+                        child.kill()
+                        raise Abort("initdb")
+                if child.returncode:
                     raise Abort("initdb")
             finally:
                 timer.cancel()
