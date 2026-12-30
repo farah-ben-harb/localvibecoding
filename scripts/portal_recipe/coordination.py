@@ -87,7 +87,7 @@ aof-load-truncated no
 maxmemory 256mb
 maxmemory-policy noeviction
 user default off
-user {USER} on #{digest} ~* &* +@read +@write +@connection +@transaction +@pubsub +@scripting -@dangerous +info +client|setname +client|setinfo +client|id
+user {USER} on #{digest} ~* &* +@read +@write +@connection +@transaction +@pubsub +@scripting -@dangerous +info +client|setname +client|id
 """
 
 
@@ -150,12 +150,24 @@ class Coordination:
             cwd=self.root,
             env=env,
             stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
         )
         for _ in range(60):
             self.trial.guard.check()
             if self.server.poll() is not None:
+                diagnostic = self.server.stdout.read().lower()
+                for category in (
+                    "acl",
+                    "tls",
+                    "certificate",
+                    "bind",
+                    "appendonly",
+                    "config",
+                    "permission",
+                ):
+                    if category.encode() in diagnostic:
+                        self.trial.record("Diagnostic Redis", category)
                 raise Abort("démarrage Redis")
             try:
                 if self.client.ping():
@@ -223,5 +235,6 @@ class Coordination:
                 self.server.kill()
                 self.server.wait(timeout=5)
                 raise Abort("arrêt Redis")
+        self.server.stdout.close()
         self.server = None
         self.trial.record("Arrêt brutal Redis" if crash else "Arrêt Redis", 1)
