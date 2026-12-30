@@ -45,6 +45,13 @@ class PortalTests(unittest.TestCase):
         client.headers["X-CSRF-Token"] = response.json()["csrf"]
         return response
 
+    def test_web_assets_and_csp(self):
+        for path in ("/", "/assets/portal.css", "/assets/portal.js"):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("frame-ancestors 'none'", response.headers["content-security-policy"])
+            self.assertNotIn("access-control-allow-origin", response.headers)
+
     def test_local_mode(self):
         self.assertEqual(self.client.get("/health").json(), {"mode": "simulation"})
         self.assertEqual(self.client.get("/api/session").status_code, 401)

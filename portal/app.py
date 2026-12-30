@@ -1,6 +1,9 @@
+from pathlib import Path
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from . import auth, catalog, dashboard, keys, wizard
 from .gateway import SimulatedGateway
@@ -53,6 +56,13 @@ def create_app(store, origin=ORIGIN, gateway=None):
     @app.exception_handler(RequestValidationError)
     async def invalid_input(request, exc):
         return JSONResponse({"detail": "Données invalides."}, 422)
+
+    web = Path(__file__).parent / "web"
+    app.mount("/assets", StaticFiles(directory=web), name="assets")
+
+    @app.get("/")
+    def home():
+        return FileResponse(web / "index.html")
 
     @app.get("/health")
     def health():

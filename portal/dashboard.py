@@ -89,16 +89,14 @@ def dashboard(request: Request, user: Annotated[dict, Depends(current)]):
     owner = None if global_view else user["id"]
     now = int(time.time())
     start = now - now % 86400 - 6 * 86400
-    condition = "at>=?" if global_view else "at>=? AND owner=?"
-    params = (start,) if global_view else (start, owner)
     with state.store.transaction() as db:
         keys = list_keys(db, owner)
-        rows = db.execute(f"""
+        rows = db.execute("""
             SELECT model, at/86400 AS day, count(*) AS requests,
             sum(input) AS input, sum(output) AS output, sum(status>=400) AS errors,
             sum(status=429) AS exceeded
-            FROM usage WHERE {condition} GROUP BY model, day ORDER BY day
-        """, params)
+            FROM usage WHERE at>=? AND (? IS NULL OR owner=?) GROUP BY model, day ORDER BY day
+        """, (start, owner, owner))
         result = {"usage": [dict(row) for row in rows], "start": start, "keys": keys,
                   "online": bool(state.gateway.available())}
         if global_view:
