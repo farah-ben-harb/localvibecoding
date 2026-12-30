@@ -87,7 +87,7 @@ aof-load-truncated no
 maxmemory 256mb
 maxmemory-policy noeviction
 user default off
-user {USER} on #{digest} ~* &* +@read +@write +@connection +@transaction +@pubsub +@scripting -@dangerous +info +client|setname +client|id
+user {USER} on #{digest} ~* &* +@read +@write +@connection +@transaction +@pubsub +@scripting -@dangerous +info +time +client|setname +client|id
 """
 
 
