@@ -1,8 +1,53 @@
-from fastapi import FastAPI
+from pathlib import Path
 
-app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+
+from . import auth
+from .store import Store
+
+ORIGIN = "http://127.0.0.1:8765"
 
 
-@app.get("/health")
-def health():
-    return {"mode": "simulation"}
+def create_app(store, origin=ORIGIN):
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.store = store
+    app.state.secure = origin.startswith("https://")
+
+    @app.middleware("http")
+    async def protect(request: Request, call_next):
+        headers = request.headers
+        if headers.get("host") != origin.split("://")[1] or (
+                headers.get("origin", origin) != origin or headers.get("sec-fetch-site") == "cross-site"):
+            return JSONResponse({"detail": "Origine refusée."}, 403)
+        if request.method not in ("GET", "HEAD"):
+            if headers.get("origin") != origin or headers.get("content-type") != "application/json":
+                return JSONResponse({"detail": "Requête refusée."}, 403)
+            size = headers.get("content-length", "")
+            if not size.isascii() or not size.isdigit() or len(size) > 5 or int(size) > 8192:
+                return JSONResponse({"detail": "Taille invalide."}, 413)
+        response = await call_next(request)
+        response.headers.update({
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+            "Referrer-Policy": "no-referrer",
+            "Cross-Origin-Resource-Policy": "same-origin",
+            "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; "
+                                       "form-action 'self'; object-src 'none'",
+        })
+        return response
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_input(request, exc):
+        return JSONResponse({"detail": "Données invalides."}, 422)
+
+    @app.get("/health")
+    def health():
+        return {"mode": "simulation"}
+
+    app.include_router(auth.router)
+    return app
+
+
+app = create_app(Store(Path("artifacts/portal/demo.sqlite3")))
