@@ -57,6 +57,31 @@ class PortalTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         return response.json()
 
+    def test_both_agents_same_key(self):
+        self.login()
+        key = self.issue()
+        data = {"alias": key["alias"], "model": "local-qwen-4b"}
+        for agent, variable in (("claude", "ANTHROPIC_AUTH_TOKEN"), ("opencode", "LAB_OPENCODE_KEY")):
+            for shell in ("powershell", "linux", "macos"):
+                payload = dict(data, agent=agent, shell=shell)
+                response = self.client.post("/api/wizard/configure", json=payload)
+                self.assertEqual(response.status_code, 200)
+                self.assertNotIn(key["secret"], response.text)
+                self.assertIn(variable, response.json()["commands"])
+                self.assertIn("127.0.0.1:4000", response.json()["endpoint"])
+                self.assertEqual(self.client.post("/api/wizard/check", json=payload).status_code, 200)
+        other = self.new_client()
+        self.login("nora", other)
+        self.assertEqual(other.post("/api/wizard/check", json=payload).status_code, 403)
+        self.app.state.gateway.online = False
+        self.assertEqual(self.client.post("/api/wizard/check", json=payload).status_code, 503)
+
+    def test_model_restrictions(self):
+        self.login("nora")
+        data = {"alias": self.issue()["alias"], "model": "local-qwen-4b", "agent": "claude", "shell": "linux"}
+        self.assertEqual(self.client.post("/api/wizard/configure", json=data).status_code, 403)
+        self.assertEqual(self.client.post("/api/wizard/check", json=data).status_code, 403)
+
     def test_quota_across_renewals(self):
         uid = self.login().json()["user"]["id"]
         gateway = self.app.state.gateway

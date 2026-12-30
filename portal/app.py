@@ -2,7 +2,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from . import auth, catalog, keys
+from . import auth, catalog, keys, wizard
 from .gateway import SimulatedGateway
 
 ORIGIN = "http://127.0.0.1:8765"
@@ -61,4 +61,5 @@ def create_app(store, origin=ORIGIN, gateway=None):
     app.include_router(auth.router)
     app.include_router(catalog.router)
     app.include_router(keys.router)
+    app.include_router(wizard.router)
     return app
