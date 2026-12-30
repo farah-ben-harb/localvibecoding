@@ -1,8 +1,11 @@
 """Contrat du simulateur. Aucune connexion réseau ni route d’inférence."""
 
 import hashlib
+import json
 import secrets
 import time
+
+import httpx
 
 from .store import MODELS, USER_QUERY
 
@@ -50,8 +53,41 @@ class SimulatedGateway:
         if not self.online:
             raise Unavailable
 
-    def issue(self, owner, alias, models, expires):
+    def request(self, route, payload):
+        """Transport obligatoirement simulé. Pas de clé maître, de proxy ou de redirection."""
         self.check()
+        with httpx.Client(transport=httpx.MockTransport(self.handle), trust_env=False,
+                          base_url="http://litellm.invalid", timeout=5) as client:
+            response = client.post(route, json=payload)
+        if response.status_code != 200:
+            raise Uncertain
+        return response.json()
+
+    def issue(self, owner, alias, models, expires):
+        result = self.request("/key/generate", {
+            "user_id": owner, "key_alias": alias, "models": models,
+            "duration": f"{expires - int(time.time())}s", "max_parallel_requests": 1,
+        })
+        if not isinstance(result, dict) or result.get("key_alias") != alias or result.get("user_id") != owner:
+            raise Uncertain
+        return result.get("key")
+
+    def handle(self, request):
+        payload = json.loads(request.content)
+        if request.method != "POST":
+            return httpx.Response(405)
+        if request.url.path == "/key/delete":
+            aliases = payload["key_aliases"]
+            with self.store.transaction() as db:
+                if len(aliases) != 1 or db.execute(
+                    "DELETE FROM issued WHERE alias=?", (aliases[0],)
+                ).rowcount != 1:
+                    return httpx.Response(404)
+            return httpx.Response(200, json={"deleted_keys": aliases})
+        if request.url.path != "/key/generate":
+            return httpx.Response(404)
+        owner, alias, models = payload["user_id"], payload["key_alias"], payload["models"]
+        expires = int(time.time()) + int(payload["duration"].removesuffix("s"))
         secret = "demo-" + secrets.token_urlsafe(32)
         with self.store.transaction() as db:
             db.execute(
@@ -64,7 +100,7 @@ class SimulatedGateway:
                     expires,
                 ),
             )
-        return secret
+        return httpx.Response(200, json={"key": secret, "key_alias": alias, "user_id": owner})
 
     def lookup(self, owner, alias):
         self.check()
@@ -75,15 +111,11 @@ class SimulatedGateway:
         return row
 
     def revoke(self, owner, alias):
-        self.check()
-        with self.store.transaction() as db:
-            if (
-                db.execute(
-                    "DELETE FROM issued WHERE alias=? AND owner=?", (alias, owner)
-                ).rowcount
-                != 1
-            ):
-                raise Uncertain
+        if self.lookup(owner, alias) is None:
+            raise Uncertain
+        result = self.request("/key/delete", {"key_aliases": [alias]})
+        if not isinstance(result, dict) or result.get("deleted_keys") != [alias]:
+            raise Uncertain
 
     def models(self, owner, alias):
         row = self.lookup(owner, alias)

@@ -5,6 +5,7 @@ import time
 from typing import Annotated, Literal
 from uuid import uuid4
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import Field
 
@@ -12,7 +13,7 @@ from .auth import Input, current, student
 from .gateway import Unavailable, Uncertain
 from .store import USER_QUERY, audit, user_data
 
-GATEWAY_ERRORS = (Unavailable, Uncertain, OSError, ValueError, sqlite3.Error)
+GATEWAY_ERRORS = (Unavailable, Uncertain, OSError, ValueError, sqlite3.Error, httpx.HTTPError)
 router = APIRouter(prefix="/api/keys")
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS keys (
@@ -38,6 +39,12 @@ class Issue(Operation):
 def initialize(store):
     with store.transaction() as db:
         db.executescript(SCHEMA)
+
+
+def recover_after_restart(store):
+    """Uniquement au démarrage du processus local, sans autre worker actif."""
+    with store.transaction() as db:
+        db.execute("UPDATE keys SET state='uncertain' WHERE state IN ('creating','revoking','checking')")
 
 
 def expire(db):

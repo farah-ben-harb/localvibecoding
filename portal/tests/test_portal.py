@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from portal.app import ORIGIN, create_app
 from portal.bootstrap import DEMO, seed
 from portal.gateway import Unavailable
+from portal.keys import recover_after_restart
 from portal.store import Store
 
 
@@ -208,6 +209,36 @@ class PortalTests(unittest.TestCase):
         with self.store.transaction() as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM issued").fetchone()[0], 0)
         self.issue()
+
+    def test_uncertain_revocation_and_restart(self):
+        self.login()
+        alias = self.issue()["alias"]
+        gateway = self.app.state.gateway
+        original = gateway.revoke
+
+        def lost(*args):
+            original(*args)
+            raise TimeoutError
+
+        with patch.object(gateway, "revoke", lost):
+            result = self.client.post(f"/api/keys/{alias}/rotate", json=self.operation(days=7))
+        self.assertEqual(result.status_code, 503)
+        self.assertEqual(self.client.post("/api/keys", json=self.operation(days=7)).status_code, 409)
+        self.assertEqual(self.client.post(f"/api/keys/{alias}/reconcile", json=self.operation()).status_code, 200)
+        alias = self.issue()["alias"]
+        with self.store.transaction() as db:
+            db.execute("UPDATE keys SET state='creating' WHERE alias=?", (alias,))
+        recover_after_restart(self.store)
+        self.assertEqual(self.client.get("/api/keys").json()[0]["state"], "uncertain")
+        self.assertEqual(self.client.post(f"/api/keys/{alias}/reconcile", json=self.operation()).status_code, 200)
+        self.issue()
+
+    def test_unexpected_api_identity(self):
+        self.login()
+        gateway = self.app.state.gateway
+        with patch.object(gateway, "request", return_value={"key": secrets.token_urlsafe(), "user_id": "wrong"}):
+            self.assertEqual(self.client.post("/api/keys", json=self.operation(days=7)).status_code, 503)
+        self.assertEqual(self.client.get("/api/keys").json()[0]["state"], "uncertain")
 
     def test_rotation_failure_after_revoke(self):
         self.login()
