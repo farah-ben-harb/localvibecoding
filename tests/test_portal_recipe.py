@@ -2,18 +2,25 @@
 
 import secrets
 import unittest
+from collections import Counter
+from threading import Event
+from types import SimpleNamespace
 from unittest.mock import patch
 
+from starlette.responses import Response
 from starlette.testclient import TestClient
 
 from scripts.portal_recipe.channels import Channels
 from scripts.portal_recipe.cluster import MINIMUM, Abort, Guard
+from scripts.portal_recipe.fixture import CHAT, MESSAGES, Fixture, prompt
 from scripts.portal_recipe.proxy import permitted
+from scripts.portal_recipe.quotas import call, totals_match
 
 
 class RecipeBoundaryTests(unittest.TestCase):
     def setUp(self):
-        self.channel = Channels(None, *(secrets.token_urlsafe(24) for _ in range(3)))
+        guard = SimpleNamespace(low=Event())
+        self.channel = Channels(guard, *(secrets.token_urlsafe(24) for _ in range(3)))
 
     def test_administration_denies_untrusted_requests(self):
         client = TestClient(self.channel.admin)
@@ -55,6 +62,87 @@ class RecipeBoundaryTests(unittest.TestCase):
             {"client": ("192.0.2.1", 1)},
         ):
             self.assertFalse(permitted({**scope, **changes}, proof))
+
+    def test_explicit_quota_mode_limits_requests_and_provider(self):
+        guard = self.channel.guard
+        token = secrets.token_urlsafe(24)
+        self.channel.issued.append(token)
+        agent = TestClient(self.channel.agents)
+        self.addCleanup(agent.close)
+        agent.headers["authorization"] = "Bearer " + token
+        body = prompt("local-qwen-1.7b")
+        self.assertEqual(agent.post(CHAT, json=body).status_code, 403)
+        credential = secrets.token_urlsafe(24)
+        self.channel.fixture = Fixture(credential, guard)
+        for path in (CHAT, MESSAGES):
+            self.assertEqual(
+                agent.post(path, json={**body, "stream": True}).status_code, 403
+            )
+            self.assertEqual(
+                agent.post(path, json={**body, "model": "external"}).status_code, 403
+            )
+
+            async def reply(scope, receive, send, auth, fields):
+                await Response(status_code=200)(scope, receive, send)
+
+            with patch.object(self.channel, "forward", side_effect=reply) as forward:
+                agent.post(path, json=body)
+                forward.assert_awaited_once()
+        provider = TestClient(self.channel.provider)
+        self.addCleanup(provider.close)
+        data = prompt("fixture-small")
+        self.assertEqual(provider.post(CHAT, json=data).status_code, 403)
+        provider.headers["authorization"] = "Bearer " + credential
+        result = provider.post(CHAT, json=data)
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.json()["usage"]["total_tokens"], 32)
+        self.assertEqual(self.channel.fixture.calls, [None, "fixture-small"])
+
+    def test_inference_requires_explicit_proxy_mode_and_proof(self):
+        proof = secrets.token_bytes(32)
+        scope = {
+            "type": "http",
+            "client": ("127.0.0.1", 1),
+            "method": "POST",
+            "headers": [(b"x-trial-channel", proof)],
+        }
+        for path in (CHAT, MESSAGES):
+            self.assertTrue(permitted({**scope, "path": path}, proof, quotas=True))
+            self.assertFalse(
+                permitted({**scope, "path": path, "headers": []}, proof, quotas=True)
+            )
+        self.assertFalse(
+            permitted({**scope, "path": "/v1/responses"}, proof, quotas=True)
+        )
+
+    def test_rejected_request_must_not_reach_provider(self):
+        self.channel.fixture = Fixture(secrets.token_urlsafe(24), self.channel.guard)
+        trial = SimpleNamespace(
+            guard=SimpleNamespace(check=lambda: None),
+            channels=self.channel,
+            record=lambda *_: None,
+        )
+        key = {"secret": secrets.token_urlsafe(24)}
+        model = "local-qwen-1.7b"
+        response = SimpleNamespace(status_code=429, content=b"")
+        client = SimpleNamespace(post=lambda *args, **kwargs: response)
+        self.assertEqual(call(trial, client, key, "Refus", CHAT, model, (429,)), 429)
+
+        def transmitted(*args, **kwargs):
+            self.channel.fixture.calls.append("fixture-small")
+            return response
+
+        client.post = transmitted
+        with self.assertRaises(Abort):
+            call(trial, client, key, "Refus", CHAT, model, (429,))
+
+    def test_statistics_detect_wrong_model_or_token_total(self):
+        model = "local-qwen-1.7b"
+        counts = Counter({model: 2})
+        row = {"model": model, "requests": 3, "errors": 1, "input": 16, "output": 48}
+        self.assertTrue(totals_match([row], counts))
+        self.assertFalse(totals_match([{**row, "output": 47}], counts))
+        self.assertFalse(totals_match([{**row, "model": "local-qwen-4b"}], counts))
 
     def test_memory_threshold_latches(self):
         with patch("scripts.portal_recipe.cluster.psutil.virtual_memory") as memory:

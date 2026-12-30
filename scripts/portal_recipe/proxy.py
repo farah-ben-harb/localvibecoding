@@ -11,8 +11,10 @@ from starlette.responses import Response
 
 from portal.litellm import ROUTES
 
+from .fixture import ROUTES as QUOTA_ROUTES
 
-def permitted(scope, proof):
+
+def permitted(scope, proof, *, quotas=False):
     if scope["type"] == "lifespan":
         return True
     if (
@@ -22,9 +24,14 @@ def permitted(scope, proof):
     ):
         return False
     route = (scope["method"], scope["path"])
-    if route not in ROUTES and route not in (
-        ("GET", "/v1/models"),
-        ("GET", "/health/liveliness"),
+    if (
+        route not in ROUTES
+        and route
+        not in (
+            ("GET", "/v1/models"),
+            ("GET", "/health/liveliness"),
+        )
+        and not (quotas and route in QUOTA_ROUTES)
     ):
         return False
     headers = [v for k, v in scope["headers"] if k == b"x-trial-channel"]
@@ -37,9 +44,10 @@ def run():
 
     proof = os.environ.pop("TRIAL_CHANNEL").encode()
     stop = Path(os.environ.pop("TRIAL_STOP"))
+    quotas = os.environ.pop("TRIAL_QUOTAS", "") == "1"
 
     async def filtered(scope, receive, send):
-        if not permitted(scope, proof):
+        if not permitted(scope, proof, quotas=quotas):
             return await Response(status_code=403)(scope, receive, send)
         if scope["type"] == "http":
             scope = {

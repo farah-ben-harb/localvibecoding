@@ -1,4 +1,4 @@
-"""Recette Windows à la demande. Aucune route d'inférence, aucun service du laboratoire."""
+"""Recette Windows à la demande. Mode administratif par défaut, quotas sur option."""
 
 import json
 import logging
@@ -18,6 +18,7 @@ from portal.store import MODELS, Store, add_user
 
 from .channels import PORTAL, PROXY, Channels, Service, certificate
 from .cluster import ROOT, Abort, Cluster, Guard, check_ports, listeners
+from .fixture import Fixture
 
 CONFIG = """model_list:
   - model_name: local-qwen-1.7b
@@ -69,11 +70,12 @@ def private_directory(root):
 
 
 class Trial:
-    def __init__(self, root, guard):
+    def __init__(self, root, guard, *, quotas=False):
         self.guard = guard
         self.root = root
         self.cluster = Cluster(root, guard)
         self.proxy = None
+        self.proxy_ready = False
         self.services = []
         self.portal = None
         self.store = Store(root / "portal.sqlite3")
@@ -83,6 +85,8 @@ class Trial:
         self.provider = secrets.token_urlsafe(32)
         self.salt = secrets.token_hex(32)
         self.channels = Channels(guard, self.master, self.service, self.proof)
+        if quotas:
+            self.channels.fixture = Fixture(self.provider, guard)
         self.passwords = {
             login: secrets.token_urlsafe(24) for login in ("admin", "alpha", "beta")
         }
@@ -101,7 +105,14 @@ class Trial:
         self.phase = "préparation"
         self.stop_file = root / "trial.stop"
         self.config = root / "proxy.yaml"
-        self.config.write_text(CONFIG, encoding="utf-8")
+        config = (
+            CONFIG.replace(
+                "general_settings:", "general_settings:\n  proxy_batch_write_at: 4"
+            )
+            if quotas
+            else CONFIG
+        )
+        self.config.write_text(config, encoding="utf-8")
 
     def record(self, step, status):
         self.steps.append([step, status])
@@ -124,6 +135,8 @@ class Trial:
             TRIAL_CHANNEL=self.proof,
             TRIAL_STOP=str(self.stop_file),
             TRIAL_PROVIDER=self.provider,
+            TRIAL_QUOTAS="1" if self.channels.fixture else "0",
+            GRACEFUL_SHUTDOWN_TIMEOUT="8",
         )
         self.proxy = subprocess.Popen(
             [sys.executable, "-m", "scripts.portal_recipe.proxy"],
@@ -145,6 +158,7 @@ class Trial:
                     raise Abort("arrêt du proxy")
                 try:
                     if client.get("/health/liveliness").status_code == 200:
+                        self.proxy_ready = True
                         self.record("LiteLLM 4101", 200)
                         return
                 except httpx.TransportError:
@@ -154,6 +168,12 @@ class Trial:
 
     def stop_proxy(self):
         if self.proxy is not None and self.proxy.poll() is None:
+            if not self.proxy_ready and self.guard.low.is_set():
+                self.proxy.kill()
+                self.proxy.wait(timeout=10)
+                self.record("Interruption du démarrage du proxy", 1)
+                self.proxy = None
+                return
             self.stop_file.touch()
             try:
                 self.proxy.wait(timeout=25)
@@ -162,6 +182,7 @@ class Trial:
                 self.proxy.wait(timeout=10)
                 raise Abort("délai d’arrêt du proxy")
         self.proxy = None
+        self.proxy_ready = False
 
     def start_portal(self):
         self.guard.check()
@@ -267,6 +288,10 @@ class Trial:
         if self.guard.low.is_set():
             errors.append("RAM")
             self.record("Seuil mémoire franchi", 1)
+        if self.channels.fixture:
+            self.record(
+                "Requêtes de génération reçues", len(self.channels.fixture.calls)
+            )
         self.record("Appels au fournisseur", self.channels.provider_requests)
         self.record("Ports encore ouverts", len(listeners()))
         self.record("Requêtes refusées du fournisseur", self.channels.provider_denied)
@@ -286,6 +311,7 @@ class Trial:
 
     def report(self, status):
         result = {
+            "mode": "quotas" if self.channels.fixture else "administration",
             "status": status,
             "phase": self.phase,
             "minimum_mib": self.guard.minimum // 1024**2,
@@ -305,6 +331,9 @@ class Trial:
 def main():
     if sys.platform != "win32" or Path(sys.prefix).resolve() != ROOT / ".venv312":
         raise Abort("environnement Windows dédié requis")
+    if sys.argv[1:] not in ([], ["--quotas"]):
+        raise Abort("option non reconnue")
+    quotas = sys.argv[1:] == ["--quotas"]
     logging.disable(logging.CRITICAL)
     check_ports()
     guard = Guard()
@@ -315,11 +344,14 @@ def main():
         ) as folder:
             root = Path(folder)
             private_directory(root)
-            trial = Trial(root, guard)
+            trial = Trial(root, guard, quotas=quotas)
             status = "échec"
             try:
                 trial.start()
-                from .checks import exercise
+                if quotas:
+                    from .quotas import exercise
+                else:
+                    from .checks import exercise
 
                 exercise(trial)
                 status = "succès"

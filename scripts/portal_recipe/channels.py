@@ -1,4 +1,4 @@
-"""Canaux locaux et certificat éphémère. Le fournisseur refuse toute inférence."""
+"""Canaux locaux et certificat éphémère. La qualification exige une activation explicite."""
 
 import hmac
 import ipaddress
@@ -22,6 +22,7 @@ from portal.litellm import ROUTES
 from portal.store import MODELS
 
 from .cluster import Abort
+from .fixture import CHAT, MESSAGES, agent_body
 
 PROXY = "http://127.0.0.1:4101"
 PORTAL = "https://127.0.0.1:8766"
@@ -180,6 +181,7 @@ class Channels:
         self.events = []
         self.key_checks = []
         self.generation_checks = []
+        self.fixture = None
         self.provider_requests = 0
         self.provider_denied = 0
         self.lose_reply = False
@@ -195,6 +197,10 @@ class Channels:
                     "data": [{"id": name, "object": "model"} for name in MODELS],
                 }
             )
+        elif self.fixture is not None:
+            result = await self.fixture.respond(Request(scope, receive))
+            if result.status_code != 200:
+                self.provider_denied += 1
         else:
             self.provider_denied += 1
             result = Response(status_code=403)
@@ -224,20 +230,27 @@ class Channels:
 
     async def agents(self, scope, receive, send):
         request = Request(scope, receive)
-        if (
-            request.method != "GET"
-            or request.url.path != "/v1/models"
-            or request.url.query
-            or len(request.headers.getlist("authorization")) != 1
-        ):
-            return await Response(status_code=403)(scope, receive, send)
-        auth = request.headers["authorization"]
+        denied = Response(status_code=403)
+        if request.url.query or self.guard.low.is_set():
+            return await denied(scope, receive, send)
+        credentials = request.headers.getlist("authorization")
+        if len(credentials) != 1 or "x-api-key" in request.headers:
+            return await denied(scope, receive, send)
+        auth = credentials[0]
+        if request.method == "GET" and request.url.path == "/v1/models":
+            fields = {}
+        elif self.fixture is not None:
+            fields = await agent_body(request)
+            if fields is None or auth.removeprefix("Bearer ") not in self.issued:
+                return await denied(scope, receive, send)
+        else:
+            return await denied(scope, receive, send)
         if any(
             hmac.compare_digest(auth.encode(), ("Bearer " + value).encode())
             for value in self.secrets[:3]
         ):
             return await Response(status_code=403)(scope, receive, send)
-        await self.forward(scope, receive, send, auth, {})
+        await self.forward(scope, receive, send, auth, fields)
 
     async def forward(self, scope, receive, send, auth, fields):
         path = scope["path"]
@@ -250,11 +263,43 @@ class Channels:
                 base_url=PROXY,
                 trust_env=False,
                 follow_redirects=False,
-                timeout=4,
+                timeout=9 if self.fixture else 4,
                 headers={"Authorization": auth, "x-trial-channel": self.proof},
             ) as client:
+                if path == MESSAGES:
+                    client.headers["anthropic-version"] = "2023-06-01"
                 response = await client.request(method, path, **options)
             self.events.append([method, path, response.status_code])
+            if path in (MESSAGES, CHAT):
+                if any(value.encode() in response.content for value in self.secrets):
+                    raise Abort("secret en réponse d’agent")
+                if response.status_code == 429:
+                    reason = response.content.lower()
+                    category = response.headers.get("rate_limit_type")
+                    if category not in ("requests", "tokens", "max_parallel_requests"):
+                        category = next(
+                            (
+                                term
+                                for term in (
+                                    "parallel",
+                                    "rpm",
+                                    "tpm",
+                                    "requests",
+                                    "tokens",
+                                )
+                                if term.encode() in reason
+                            ),
+                            "indéterminé",
+                        )
+                    scope_name = response.headers.get("rate_limited_by")
+                    self.events[-1].extend(
+                        [
+                            category,
+                            scope_name
+                            if scope_name in ("user", "user_id", "api_key", "key")
+                            else None,
+                        ]
+                    )
             if response.status_code != 200:
                 return await Response(status_code=response.status_code)(
                     scope, receive, send
