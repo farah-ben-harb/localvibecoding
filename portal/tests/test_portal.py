@@ -57,6 +57,36 @@ class PortalTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         return response.json()
 
+    def test_dashboard_and_admin(self):
+        uid = self.login().json()["user"]["id"]
+        student = self.client.get("/api/dashboard").json()
+        self.assertNotIn("users", student)
+        self.assertEqual(self.client.get("/api/admin/audit").status_code, 403)
+        self.assertEqual(self.client.put("/api/admin/profile", json={"rpm": 4, "tpm": 1200}).status_code, 403)
+        key = self.issue()
+        other = self.new_client()
+        self.login("admin", other)
+        overview = other.get("/api/dashboard").json()
+        self.assertGreater(sum(r["requests"] for r in overview["usage"]),
+                           sum(r["requests"] for r in student["usage"]))
+        self.assertEqual(other.post("/api/keys", json=self.operation(days=7)).status_code, 403)
+        self.assertEqual(other.put("/api/admin/profile", json={"rpm": 4, "tpm": 1200}).status_code, 200)
+        self.assertEqual(self.client.get("/api/session").json()["user"]["rpm"], 4)
+        changes = {"models": [], "enabled": False, "quota": {"rpm": 2, "tpm": 1024}}
+        self.assertEqual(other.put(f"/api/admin/users/{uid}", json=changes).status_code, 409)
+        self.assertEqual(other.post(f"/api/keys/{key['alias']}/revoke", json=self.operation()).status_code, 200)
+        self.assertEqual(other.put(f"/api/admin/users/{uid}", json=changes).status_code, 200)
+        self.assertEqual(self.client.get("/api/dashboard").status_code, 401)
+        self.assertNotIn(key["secret"], other.get("/api/admin/audit").text)
+
+    def test_admin_create_student(self):
+        self.login("admin")
+        data = {"login": "test.user", "name": "Test Étudiant", "password": secrets.token_urlsafe(24)}
+        self.assertEqual(self.client.post("/api/admin/users", json=data).status_code, 200)
+        self.assertEqual(self.client.post("/api/admin/users", json=data).status_code, 409)
+        self.assertNotIn(data["password"], self.client.get("/api/dashboard").text)
+        self.assertNotIn(data["password"], self.client.get("/api/admin/audit").text)
+
     def test_both_agents_same_key(self):
         self.login()
         key = self.issue()

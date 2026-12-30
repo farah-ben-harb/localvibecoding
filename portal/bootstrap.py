@@ -1,7 +1,9 @@
 """Initialisation explicite des comptes fictifs, sans mot de passe par défaut."""
 import getpass
+import time
 from pathlib import Path
 
+from .gateway import SimulatedGateway
 from .store import MODELS, Store, add_user
 
 DEMO = (
@@ -13,11 +15,27 @@ DEMO = (
 
 def seed(store, passwords):
     store.initialize()
+    SimulatedGateway(store)
     with store.transaction() as db:
         if db.execute("SELECT 1 FROM users LIMIT 1").fetchone():
             raise SystemExit("Comptes déjà initialisés.")
         for login, name, role, models in DEMO:
-            add_user(db, login, name, role, passwords[login], models)
+            uid = add_user(db, login, name, role, passwords[login], models)
+            if role == "student":
+                seed_history(db, uid, models)
+
+
+def seed_history(db, uid, models):
+    """Jeu fictif explicitement étiqueté dans les deux tableaux de bord."""
+    today = int(time.time()) // 86400 * 86400
+    for offset, count in enumerate((12, 21, 17, 32, 24, 39, 28)):
+        for i in range(count):
+            at = today - (6 - offset) * 86400
+            model = models[i % len(models)]
+            db.execute("INSERT INTO usage VALUES (?,?,?,?,?,?)",
+                       (uid, at, model, 120 + 9 * i, 50 + 4 * i, 200))
+        if offset in (2, 5):
+            db.execute("INSERT INTO usage VALUES (?,?,?,?,?,?)", (uid, at, models[0], 0, 0, 429))
 
 
 if __name__ == "__main__":
