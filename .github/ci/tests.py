@@ -6,7 +6,8 @@ from pathlib import Path
 
 import xmlrunner
 
-PORTABLE = ("test_agent_checks", "test_benchmark_runner", "test_gateway", "test_load_runner", "test_monitoring")
+PORTABLE = ("test_agent_checks", "test_agent_benchmark", "test_benchmark_runner", "test_gateway",
+            "test_linux_agent_benchmark", "test_load_runner", "test_monitoring")
 
 
 def main():
