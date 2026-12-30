@@ -1,7 +1,6 @@
 """Sondes réelles du 1.7B, avec résultats numériques uniquement."""
 import http.client
 import json
-import msvcrt
 import subprocess
 import time
 import threading
@@ -38,6 +37,8 @@ def memory():
 
 @contextmanager
 def exclusive_run():
+    import msvcrt
+
     with (STATE / "agent.lock").open("a+b") as lock:
         msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
         status, data, _ = request("/api/ps", port=11434)
