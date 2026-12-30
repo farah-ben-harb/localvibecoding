@@ -86,7 +86,7 @@ appendfsync always
 aof-load-truncated no
 maxmemory 256mb
 maxmemory-policy noeviction
-user default off
+user default off resetpass ~* +@write +@transaction -@dangerous
 user {USER} on #{digest} ~* &* +@read +@write +@connection +@transaction +@pubsub +@scripting -@dangerous +info +time +client|setname +client|id
 """
 
@@ -187,6 +187,10 @@ class Coordination:
             raise Abort("journal AOF")
         if self.client.info("memory")["maxmemory_policy"] != "noeviction":
             raise Abort("politique Redis")
+        if recover:
+            errors = self.client.info("errorstats")
+            if errors.get("errorstat_NOPERM") or errors.get("errorstat_ERR"):
+                raise Abort("relecture AOF incomplète")
         self.trial.record("Redis TLS et AOF" if not recover else "Redis restauré", 1)
         if not recover:
             self.verify_security()
@@ -199,6 +203,13 @@ class Coordination:
                 self.trial.record("Redis sans authentification refusé", 1)
             else:
                 raise Abort("Redis anonyme")
+        with connection(self.ca, secrets.token_urlsafe(24)) as incorrect:
+            try:
+                incorrect.ping()
+            except redis.AuthenticationError:
+                self.trial.record("Redis mauvais mot de passe refusé", 1)
+            else:
+                raise Abort("authentification Redis")
         with socket.create_connection((HOST, PORT), timeout=1) as sock:
             try:
                 ssl.create_default_context().wrap_socket(sock, server_hostname=HOST)

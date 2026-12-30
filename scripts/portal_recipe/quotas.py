@@ -286,13 +286,28 @@ def exercise(trial):
     call(trial, agents, b, "B avant redémarrage", CHAT, MODELS[0], (429,))
     if trial.coordination:
         trial.phase = "panne Redis"
+        trial.coordination.counters()
         trial.coordination.stop(crash=True)
         call(trial, agents, a, "A Redis indisponible", CHAT, MODELS[0], (503,))
         call(trial, agents, b, "B Redis indisponible", CHAT, MODELS[0], (503,))
         trial.coordination.start(recover=True)
         trial.coordination.counters()
-        call(trial, agents, a, "A après reprise Redis", CHAT, MODELS[0], (429,))
-        call(trial, agents, b, "B après reprise Redis", CHAT, MODELS[0], (429,))
+        for name, key in (("A", a), ("B", b)):
+            for attempt in range(3):
+                result = call(
+                    trial,
+                    agents,
+                    key,
+                    name + " après reprise Redis",
+                    CHAT,
+                    MODELS[0],
+                    (429, 503),
+                )
+                if result == 429:
+                    break
+                time.sleep(0.5)
+            else:
+                raise Abort("Coordination indisponible après reprise")
         within(trial, start, "reprise Redis")
         trial.phase = "redémarrage"
     trial.stop_proxy()

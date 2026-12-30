@@ -192,7 +192,7 @@ class RecipeBoundaryTests(unittest.TestCase):
             "appendfsync always",
             "aof-load-truncated no",
             "maxmemory-policy noeviction",
-            "user default off",
+            "user default off resetpass ~* +@write +@transaction -@dangerous",
         ):
             self.assertIn(setting, config.splitlines())
         self.assertNotIn("+@all", config)
