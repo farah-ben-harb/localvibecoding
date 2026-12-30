@@ -13,3 +13,17 @@ Les actifs sont les sessions, les droits, les secrets émis une fois et les donn
 | Fuite par les métriques | Agrégats autorisés, accès administrateur, absence de prompts | Les services de supervision exigent leurs propres contrôles |
 
 Les données de démonstration sont fictives. Un acteur qui contrôle le compte Windows peut accéder aux fichiers locaux. Le déploiement institutionnel devra isoler les comptes de service et contrôler l’accès direct aux moteurs.
+
+## Phase 11 bis — Canal HTTP privé
+
+| Menace | Contrôle hors ligne | Vérification restante |
+|---|---|---|
+| Fuite de la clé maître ou d’un jeton | Authentification serveur, origine fixe, TLS, aucun corps brut remonté, stockage des références uniquement | Vérifier les journaux du proxy, la configuration TLS et le coffre de recette |
+| Confusion de compte ou élévation de privilège | Identité stable, rôle restreint, relecture des droits, isolation des agrégats | Qualifier les rôles et restrictions réels sur les deux protocoles |
+| Alias partagé ou réattribué | Correspondance exacte et contrôle du propriétaire avant suppression, puis relecture | Réserver les écritures au seul service de gestion |
+| Doublon ou réponse perdue | Réservation persistante, index unique, blocage après incident et relecture | Confirmer la fin des écritures tardives avant récupération |
+| Contournement du quota par rotation | Même identité, limites par utilisateur et par clé, révocation préalable | Vérifier le limiteur réel, les caches et les redémarrages |
+| Données partielles ou attribuées à autrui | Validation des entités, des totaux et de la pagination | Qualifier les agrégats bêta et leur délai de consolidation |
+| Exposition de l’administration | Liste des sept routes du client et séparation des origines | Tester les refus Nginx et l’isolation réseau avant ouverture |
+
+L’[ADR 0010](adr/0010-portal-litellm-integration.md) décrit les frontières. Le [rapport hors ligne](portal-integration-validation.md) distingue les contrôles exécutés de la recette à autoriser.

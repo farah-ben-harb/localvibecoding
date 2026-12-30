@@ -1,6 +1,6 @@
 # ADR 0010 — Accès privé aux API LiteLLM du portail
 
-Statut proposé pour [l’issue #23](https://github.com/farah-ben-harb/localvibecoding/issues/23). Analyse statique de LiteLLM 1.115.0 installé et du commit `56236d9`. La [recette isolée](../portal-integration-acceptance.md) reste soumise à autorisation. Le mode simulé de l’[ADR 0009](0009-self-service-portal.md) demeure le mode par défaut.
+Décision validée pour le développement hors ligne dans [l’issue #23](https://github.com/farah-ben-harb/localvibecoding/issues/23). Analyse statique de LiteLLM 1.115.0 installé et du commit `56236d9`. La [recette isolée](../portal-integration-acceptance.md) reste soumise à autorisation. Le mode simulé de l’[ADR 0009](0009-self-service-portal.md) demeure le mode par défaut.
 
 ## Contexte
 
@@ -10,7 +10,7 @@ Le [filtre Windows](../../scripts/gateway.py) autorise déjà la génération et
 
 L’ouverture générale des routes administratives exposerait des opérations de gestion et des métadonnées. Une lecture directe de PostgreSQL introduirait une dépendance aux tables internes. L’accès privé à un petit ensemble de routes versionnées permet de contrôler chaque opération et de conserver le filtre actuel du laboratoire.
 
-## Décision proposée
+## Décision
 
 Prévoir un client HTTP dédié dans le backend, avec origine fixe, validation TLS pour les connexions réseau, délais bornés, redirections et proxies d’environnement désactivés. Restreindre les méthodes, chemins, paramètres et schémas de réponse. Écarter les réponses brutes de l’audit et des journaux. Aucun repli automatique vers une autre cible ou vers le simulateur. En mode réel, une donnée absente s’affiche comme indisponible.
 
@@ -64,5 +64,7 @@ Le code d’authentification `auth/user_api_key_auth.py` transporte des limites 
 Le tableau de bord consomme les agrégats par jour, modèle et identité. Conserver seulement les requêtes, erreurs, tokens d’entrée et de sortie et les dimensions autorisées. Écarter les clés, métadonnées et identifiants étrangers. Pour le gestionnaire, agréger les identités inscrites au portail. Utiliser Prometheus pour les indicateurs globaux, avec périmètre et période explicites. Une série journalière ne permet pas de déduire le solde d’une fenêtre de 60 secondes. Afficher ce solde comme indisponible sans source appropriée.
 
 ## Conséquences
+
+Le [contrat implémenté](../portal-litellm-client.md) et le [rapport de validation](../portal-integration-validation.md) décrivent les contrôles hors ligne.
 
 L’intégration exige des tests de contrat sur les deux transports. L’activation dépend des preuves d’isolation, de révocation, de quotas et de reprise. Les bases de démonstration et de recette ne sont jamais partagées. Le [protocole de recette](../portal-integration-acceptance.md) précise les points d’arrêt et la marche arrière.

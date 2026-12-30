@@ -1,6 +1,6 @@
 # Phase 11 bis — Recette isolée et retour arrière
 
-Proposition pour [l’issue #23](https://github.com/farah-ben-harb/localvibecoding/issues/23). Les étapes ci-dessous décrivent une cible. Seule l’analyse statique est réalisée. Les contrats et restrictions sont détaillés dans [l’ADR 0010](adr/0010-portal-litellm-integration.md).
+Protocole validé pour [l’issue #23](https://github.com/farah-ben-harb/localvibecoding/issues/23). Les étapes ci-dessous décrivent une cible. Les [contrats hors ligne](portal-integration-validation.md) sont validés avec des réponses simulées. Les contrats et restrictions sont détaillés dans [l’ADR 0010](adr/0010-portal-litellm-integration.md).
 
 ## Configuration de recette proposée
 
@@ -25,7 +25,7 @@ Dans le répertoire privé de recette, créer un identifiant unique d’exécuti
 
 ### 1. Contrats hors ligne
 
-Après validation de la conception, écrire les tests HTTP avec des réponses fictives. Couvrir les schémas de la version installée, les délais, les redirections, les réponses malformées et la pagination. Vérifier l’absence de secrets dans les logs, les erreurs, les exports et le stockage du portail. Exécuter les tests du MVP, Ruff, Bandit, Gitleaks et pip-audit sur les verrous indépendants. Ouvrir une PR liée à l’issue.
+Exécuter les tests HTTP avec des réponses fictives. Couvrir les schémas de la version installée, les délais, les redirections, les réponses malformées et la pagination. Vérifier l’absence de secrets dans les logs, les erreurs, les exports et le stockage du portail. Exécuter les tests du MVP, Ruff, Bandit, Gitleaks et pip-audit sur les verrous indépendants. Ouvrir une PR liée à l’issue.
 
 ### 2. Administration isolée sans inférence
 

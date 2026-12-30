@@ -99,3 +99,10 @@
 - [x] 11.8 Documentation de la démonstration et protocole de recette.
 - [ ] Après accord, qualifier les API de consommation, les quotas par identité et les clients réels.
 - [ ] Après autorisation institutionnelle, intégrer OIDC et PostgreSQL dédié.
+
+## Phase 11 bis — Client LiteLLM
+
+- [x] Valider l’[ADR 0010](adr/0010-portal-litellm-integration.md) et le [protocole isolé](portal-integration-acceptance.md).
+- [x] Implémenter les [contrats HTTP](portal-litellm-client.md) et tester la gestion des identités, des clés et de la consommation hors ligne.
+- [ ] Après autorisation, exécuter la recette administrative isolée sans inférence.
+- [ ] Après accord distinct, qualifier le cumul des quotas et les deux clients sur les routes d’inférence.

@@ -62,3 +62,12 @@ Les objectifs de la [qualification GPU](gpu-deployment-guide.md#recette-à-30-ut
 | SS06 | Deux agents, trois systèmes, même clé | [Assistant](../portal/wizard.py), test_both_agents_same_key | Configurations testées, clients réels en attente |
 | SS07 | Activité, gestion des comptes, supervision et audit | [Tableaux de bord](../portal/dashboard.py), test_dashboard_and_admin | Simulé, métriques réelles indisponibles |
 | SS08 | Sécurité, CI, validation et recette | [Rapport](portal-validation.md), [protocole](portal-acceptance.md) | Contrôles locaux, recette réelle soumise à accord |
+
+## Phase 11 bis — Client HTTP privé
+
+| ID | Critère | Preuve | Statut |
+|---|---|---|---|
+| SS09 | Origine fixe, TLS, liste de routes, erreurs expurgées | [Contrats HTTP](../portal/tests/test_litellm.py) | Transport simulé |
+| SS10 | Identité stable, droits, clé unique, rotation, reprise | [Tests d’intégration](../portal/tests/test_integration.py) | Transport simulé |
+| SS11 | Agrégats individuels, pagination et données absentes | [Projection](../portal/activity.py) | Réponses fictives |
+| SS12 | Cumul après rotation et séparation réseau | [Protocole](portal-integration-acceptance.md) | Recette réelle en attente |

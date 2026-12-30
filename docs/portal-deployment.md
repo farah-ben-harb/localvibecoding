@@ -18,7 +18,7 @@ Valider la découverte et les clés JWKS depuis l’issuer approuvé. Vérifier 
 
 ## Accès aux API LiteLLM
 
-La version installée 1.115.0 accepte la génération et la révocation par alias. Le [filtre](../scripts/gateway.py) autorise déjà les deux POST protégés par la clé maître. Le portail utilise un transport simulé. Le futur adaptateur devra utiliser des identités dédiées et un secret serveur avec le périmètre le plus réduit possible. Le backend devra valider l’alias, le propriétaire, les modèles et l’expiration de chaque réponse. La rotation native est réservée à Enterprise selon la [validation locale](iam-and-virtual-keys.md).
+La version installée 1.115.0 accepte la génération et la révocation par alias. Le [filtre](../scripts/gateway.py) autorise déjà les deux POST protégés par la clé maître. Le [client HTTP](portal-litellm-client.md) est testé hors ligne avec un transport simulé. Son activation exige des identités dédiées et un secret serveur avec le périmètre le plus réduit possible. Le backend devra valider l’alias, le propriétaire, les modèles et l’expiration de chaque réponse. La rotation native est réservée à Enterprise selon la [validation locale](iam-and-virtual-keys.md).
 
 La gestion des utilisateurs et les API de consommation sont actuellement bloquées. Après étude et accord séparé, proposer un accès administratif privé restreint à la création et mise à jour des identités du portail et à une lecture d’agrégats bornés par identité et période. Limiter la recherche d’alias à ceux créés par le portail. Exclure les corps de requête, secrets et traces de conversation. La supervision globale pourra utiliser les [séries existantes](monitoring-metrics.md) avec des requêtes fixes côté serveur.
 

@@ -80,6 +80,8 @@ The [validated setup](docs/final-validation.md) ran on Windows 11 with an Intel 
 
 The [local demo](docs/portal-guide.md) provides student and administrator dashboards, a model catalog, virtual key management and an agent setup wizard. It runs with SQLite and a simulated LiteLLM client. The catalog reads historical benchmark results. See the [architecture decision](docs/adr/0009-self-service-portal.md), [validation report](docs/portal-validation.md) and [approval-dependent acceptance protocol](docs/portal-acceptance.md).
 
+The [offline LiteLLM client](docs/portal-litellm-client.md) provides administrative contracts for the next phase. See the [offline validation report](docs/portal-integration-validation.md) and [isolated acceptance plan](docs/portal-integration-acceptance.md).
+
 ## Tests and verification
 
 Run the unit tests from the project root after preparing the locked Python environment.
