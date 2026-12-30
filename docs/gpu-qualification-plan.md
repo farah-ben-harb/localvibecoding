@@ -21,9 +21,9 @@ Inventorier les répertoires de modèles mis à disposition sur la machine 5. Po
 
 ## Adapter les composants
 
-Le lanceur actuel dépend des Jobs Windows, de DPAPI, du verrou `msvcrt` et de la découverte de modèles Ollama. Préparer un adaptateur Linux avant toute exécution. Conserver les tâches, les schémas MCP et l’évaluateur Python. Remplacer le Job par un groupe de processus dédié, le verrou par `flock`, DPAPI par le gestionnaire de secrets approuvé et les chemins des clients par les exécutables Linux épinglés. Vérifier les profils vierges, les permissions et l’absence de clés GitHub dans l’environnement. Limiter les sorties réseau au loopback avec les contrôles du serveur.
+Le [lanceur Linux](../benchmarks/agents/linux_runner.py) conserve les tâches, les schémas MCP et l’évaluateur Python. Il utilise un groupe de processus dédié, un verrou `flock`, un tube privé pour le provisionnement et les exécutables Linux. Vérifier les profils vierges, les permissions et l’absence de clés GitHub dans l’environnement. Réserver un namespace réseau limité à la boucle locale et vérifier les [conditions d’exécution](../benchmarks/agents/README.md#linux--préparation-hors-ligne).
 
-Sur une instance LiteLLM séparée, conserver les routes Chat Completions et Messages, les restrictions de format et la base de compteurs. Pointer l’alias de test vers le serveur compatible OpenAI de vLLM sur `127.0.0.1:8000/v1`. Vérifier l’authentification, les quotas, le retour d’outil et le streaming sur les deux routes avant le benchmark. Éviter les accès directs des clients au moteur.
+Sur une instance LiteLLM séparée, conserver les routes Chat Completions et Messages, les restrictions de format et la base de compteurs. Pointer l’alias de test vers le serveur compatible OpenAI de vLLM sur `127.0.0.1:8000/v1` ou le port réservé. Vérifier l’authentification, les quotas, le retour d’outil et le streaming sur les deux routes avant le benchmark. Le relais local est le seul point d’accès des clients.
 
 ## Dimensionner vLLM
 
@@ -42,7 +42,9 @@ Pour la variante sur deux GPU, sélectionner les deux cartes réservées et pass
 
 ## Mesurer et restituer
 
-1. Mesurer le démarrage du serveur jusqu’à sa disponibilité. Réaliser deux paires de sondes MCP en inversant les clients. Distinguer chargement des poids, premier appel et inférence à chaud.
+Le [protocole agentique machine 5](machine5-agent-benchmark.md) fixe les candidats, le plan de passage, les contrôles d’outils et les critères de réussite. Les paramètres ci-dessous concernent cette série à un client actif. La charge multi-utilisateur suit une qualification distincte.
+
+1. Mesurer le démarrage du serveur jusqu’à sa disponibilité. Réaliser deux paires de sondes MCP en inversant les clients. Distinguer chargement des poids, premier appel et inférence à chaud. Sous vLLM, le modèle est déjà chargé lorsque le premier client démarre.
 2. À chaud, exécuter trois répétitions des huit tâches par client, dans des profils neufs. Conserver quatre tours, 90 s, 256 tokens de sortie, 8 RPM, 8 192 TPM et une requête concurrente. Renouveler et révoquer les clés temporaires.
 3. Enregistrer la latence du client, le TTFT de la passerelle, les tokens, les outils, les refus et les verdicts. Interroger `/metrics` localement avant et après les essais pour les durées moteur, la file, le débit et le cache KV. Distinguer les compteurs cumulés des mesures individuelles. [Métriques vLLM](https://docs.vllm.ai/en/stable/usage/metrics/)
 4. Échantillonner le CPU, la RAM et, pour chaque GPU, la VRAM, l’utilisation, la puissance et la température. Noter le pas de mesure et les charges concurrentes. Garder les séries incomplètes avec leurs motifs d’arrêt.

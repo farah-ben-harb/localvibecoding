@@ -80,3 +80,13 @@ Les workflows GitHub Actions utilisent des runners hébergés avec lecture seule
 Le [modèle de menace](../docs/portal-threat-model.md) et le [rapport de validation](../docs/portal-validation.md) couvrent le périmètre simulé. Réserver la base SQLite à un compte local de confiance. Les identités et secrets du laboratoire restent hors du portail. Toute ouverture réseau, intégration SSO ou connexion au gateway permanent nécessite une autorisation distincte.
 
 Le [protocole isolé](../docs/portal-integration-acceptance.md) limite les essais à la boucle locale. Le [scénario de quotas](../docs/portal-quota-ci.md) exige une option explicite, des secrets éphémères et un fournisseur déterministe. Toute insuffisance de mémoire interrompt la recette. Le cumul après rotation a été vérifié sur Ubuntu. La [qualification Redis](../docs/portal-redis-validation.md) confirme la persistance après redémarrage dans la recette isolée. L’ouverture partagée exige une configuration privée dédiée et les contrôles de la [procédure de récupération](../docs/adr/0013-portal-redis-coordination.md#procédure-de-récupération). Protéger le journal AOF et les sauvegardes comme des données sensibles.
+
+## Profils Desktop locaux
+
+Séparer les clés Chat et Code, les limiter au modèle local et les remettre à l’application par un assistant d’authentification protégé par DPAPI. Garder les ports 4001 et 4002 sur la boucle locale. Le profil Code est désactivé après les essais. Vérifier la révocation de sa clé et la fermeture du port 4002.
+
+Limiter Code à un dossier fictif, à un outil autorisé par scénario et au mode Manuel. Les permissions de fichiers sous Windows ne constituent pas une isolation des commandes shell. Les garder interdites dans ce profil. Le serveur MCP n’a besoin d’aucun accès GitHub pour le résumé. Un texte JSON produit par le modèle ne doit jamais déclencher une action. Voir la [qualification Desktop](../docs/agents/claude-desktop.md) et les [limites d’isolation MCP](../docs/mcp-security.md).
+
+## Benchmark Linux
+
+Réserver une pile distincte et un espace réseau limité à la boucle locale. Le [lanceur](../benchmarks/agents/README.md#linux--préparation-hors-ligne) exige un compte sans privilèges et un tube privé pour le provisionnement des clés. Les clients reçoivent uniquement un jeton de relais valable pour la tentative. Vérifier la révocation des clés de test après chaque interruption. L’échantillonnage réseau ne garantit pas la détection des connexions brèves. Restreindre les accès au niveau du système et conserver les résultats hors des dossiers historiques.

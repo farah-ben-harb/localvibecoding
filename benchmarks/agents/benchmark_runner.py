@@ -129,12 +129,18 @@ def attempt(agent, case, repetition, target, alias):
 
 def export(rows, folder):
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / "results.json").write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8")
-    with (folder / "results.csv").open("w", encoding="utf-8", newline="") as out:
+    json_file = folder / "results.json"
+    csv_file = folder / "results.csv"
+    json_pending = json_file.with_suffix(".json.tmp")
+    csv_pending = csv_file.with_suffix(".csv.tmp")
+    json_pending.write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8")
+    with csv_pending.open("w", encoding="utf-8", newline="") as out:
         writer = csv.DictWriter(out, fieldnames=rows[0].keys())
         writer.writeheader()
         for row in rows:
-            writer.writerow({k: json.dumps(v) if isinstance(v, list) else v for k, v in row.items()})
+            writer.writerow({k: json.dumps(v) if isinstance(v, (list, dict)) else v for k, v in row.items()})
+    csv_pending.replace(csv_file)
+    json_pending.replace(json_file)
 
 
 def remaining(plan, rows):

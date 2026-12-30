@@ -25,6 +25,12 @@ BROKEN = "def double(x):\n    return x + 2\n"
 
 def setup(profile, alias, case, work, *, task=None, server=None, steps=None, mcp_command=None):
     env = environment(work)
+    return prepare_client(profile, case, work, env, read(alias), task=task, server=server,
+                          steps=steps, mcp_command=mcp_command)
+
+
+def prepare_client(profile, case, work, env, key, *, task=None, server=None, steps=None,
+                   mcp_command=None, executable=None, model=MODEL, endpoint="http://127.0.0.1:4000"):
     subprocess.run(["git", "init", "-q"], env=env, cwd=work, check=True, capture_output=True)
     tools = task["tools"] if task else SCOPES.get(case, [])
     prompt = (task["prompt"] if task else CASES[case]) + " /no_think"
@@ -34,11 +40,20 @@ def setup(profile, alias, case, work, *, task=None, server=None, steps=None, mcp
         names = {t: ("fixture_" if profile == "opencode" else "mcp__fixture__") + t for t in tools}
         for name, full in names.items():
             prompt = prompt.replace(name, full)
-    args = command(profile, work, env, prompt, key=read(alias), model=MODEL)
+    if not key:
+        raise ValueError("Identité de test absente")
+    args = command(profile, work, env, prompt, key=key, model=model, executable=executable, endpoint=endpoint)
     server = server or CONFIG.parents[1] / "scripts/bis_tools.py"
     tool_server = mcp_command or [sys.executable, "-I", "-S", str(server), case]
     if profile == "opencode":
         config = json.loads((CONFIG / "opencode.json").read_text(encoding="utf-8"))
+        provider = config["providers"]["lab"]
+        provider["settings"]["baseURL"] = endpoint + "/v1"
+        if model != MODEL:
+            provider["models"] = {model: provider["models"][MODEL]}
+            provider["models"][model]["name"] = model
+            config["model"] = "lab/" + model
+            config["agents"]["lab"]["model"] = config["model"]
         config["agents"]["lab"]["system"] = "Use <tool_call> tags for tools. Reply briefly."
         if not task and case in ("text", "tool"):
             config["agents"]["lab"]["system"] = "No explanation. Use <tool_call> tags if needed. Output only the requested value."

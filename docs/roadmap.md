@@ -112,3 +112,13 @@
 - [x] Configurer la [coordination Redis avec TLS et AOF](adr/0013-portal-redis-coordination.md) pour les deux workers de recette.
 - [x] Vérifier la [persistance des quotas sur Ubuntu](portal-redis-validation.md) après arrêt brutal de Redis et redémarrage des workers.
 - [ ] Après accord distinct, qualifier Claude Code et OpenCode avec Qwen.
+
+## Qualification des clients et transfert GPU
+
+[Issue #25](https://github.com/farah-ben-harb/localvibecoding/issues/25) · [Décision sur les clients](adr/0011-desktop-profiles.md)
+
+- [x] Documenter les [essais Desktop](agents/claude-desktop.md), le chat local et le cycle MCP en lecture seule.
+- [x] Conserver Claude Code CLI comme agent principal, OpenCode comme alternative et Desktop pour le chat.
+- [ ] Reprendre la qualification Code dans un espace fictif, en commençant par une lecture vérifiable.
+- [x] Préparer le [lanceur Linux](../benchmarks/agents/README.md#linux--préparation-hors-ligne) et ses tests hors ligne. [Issue #27](https://github.com/farah-ben-harb/localvibecoding/issues/27).
+- [ ] Qualifier les services et exécuter le [protocole machine 5](machine5-agent-benchmark.md) après réservation et autorisation.
