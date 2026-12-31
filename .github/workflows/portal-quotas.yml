@@ -6,6 +6,9 @@ on:
     paths:
       - .github/workflows/portal-quotas.yml
       - scripts/portal_recipe/**
+      - scripts/portal_runtime.py
+      - scripts/agent_protocol.py
+      - config/portal-litellm.yaml
       - portal/**
       - config/requirements-windows.lock
   workflow_dispatch:

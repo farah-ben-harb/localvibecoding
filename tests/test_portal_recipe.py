@@ -10,16 +10,25 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import httpx
 from starlette.responses import Response
 from starlette.testclient import TestClient
 
 from scripts.portal_recipe.channels import Channels
 from scripts.portal_recipe.cluster import MINIMUM, Abort, Guard
-from scripts.portal_recipe.coordination import configuration, probe
+from scripts.portal_recipe.coordination import configuration
 from scripts.portal_recipe.fixture import CHAT, MESSAGES, RESPONSES, Fixture, prompt
-from scripts.portal_recipe.proxy import permitted
 from scripts.portal_recipe.quotas import call, totals_match
 from scripts.portal_recipe.report import publish
+from scripts.portal_runtime import (
+    MODEL,
+    PROFILE,
+    AgentEntrance,
+    check_profile,
+    permitted,
+    probe,
+    protected_worker,
+)
 
 
 class RecipeBoundaryTests(unittest.TestCase):
@@ -197,6 +206,84 @@ class RecipeBoundaryTests(unittest.TestCase):
             self.assertIn(setting, config.splitlines())
         self.assertNotIn("+@all", config)
 
+    def test_runtime_requires_verified_coordination(self):
+        profile = check_profile(PROFILE)
+        self.assertEqual(profile["model_list"][0]["model_name"], MODEL)
+        proof = secrets.token_bytes(32)
+        scope = {
+            "type": "http",
+            "method": "POST",
+            "path": CHAT,
+            "client": ("127.0.0.1", 1),
+            "headers": [(b"x-trial-channel", proof)],
+        }
+
+        async def app(scope, receive, send):
+            self.assertNotIn((b"x-trial-channel", proof), scope["headers"])
+            await Response(status_code=200)(scope, receive, send)
+
+        with patch(
+            "scripts.portal_runtime.probe", side_effect=[False, True, False, True]
+        ):
+            with self.assertRaises(RuntimeError):
+                protected_worker(
+                    app, proof, quotas=True, coordination=object(), marker="test"
+                )
+            worker = protected_worker(
+                app, proof, quotas=True, coordination=object(), marker="test"
+            )
+
+            async def invoke():
+                async def send(message):
+                    if message["type"] == "http.response.start":
+                        status.append(message["status"])
+
+                status = []
+                await worker(scope, None, send)
+                await worker(scope, None, send)
+                return status
+
+            import asyncio
+
+            self.assertEqual(asyncio.run(invoke()), [503, 200])
+
+    def test_agent_entrance_limits_forwarding(self):
+        proof = secrets.token_urlsafe(32)
+        key = "sk-" + secrets.token_hex(32)
+        calls = []
+
+        def upstream(request):
+            self.assertEqual(request.url.host, "127.0.0.1")
+            self.assertEqual(request.url.port, 4101)
+            self.assertEqual(request.headers["x-trial-channel"], proof)
+            self.assertEqual(request.headers["authorization"], "Bearer " + key)
+            calls.append(request.url.path)
+            return httpx.Response(429, text=key)
+
+        entrance = AgentEntrance(proof, blocked=(proof,))
+        client = TestClient(
+            entrance,
+            client=("127.0.0.1", 1),
+            headers={"authorization": "Bearer " + key},
+        )
+        with patch(
+            "httpx.AsyncHTTPTransport.handle_async_request", side_effect=upstream
+        ):
+            self.assertEqual(client.get("/key/list").status_code, 403)
+            self.assertEqual(
+                client.post(CHAT, json=prompt("local-qwen-4b")).status_code, 400
+            )
+            self.assertEqual(
+                client.post(
+                    CHAT, json={**prompt(MODEL), "api_base": "invalid"}
+                ).status_code,
+                400,
+            )
+            for path in (MESSAGES, CHAT):
+                response = client.post(path, json=prompt(MODEL))
+                self.assertEqual((response.status_code, response.content), (429, b""))
+            self.assertEqual(calls, [MESSAGES, CHAT])
+
     def test_admission_fails_when_coordination_cannot_be_verified(self):
         marker = secrets.token_urlsafe(24)
         client = SimpleNamespace(
@@ -210,10 +297,8 @@ class RecipeBoundaryTests(unittest.TestCase):
         self.assertFalse(probe(client, marker))
         client.get = lambda _: None
         self.assertFalse(probe(client, marker))
-        with patch(
-            "scripts.portal_recipe.coordination.redis.Redis.info", side_effect=OSError
-        ):
-            from scripts.portal_recipe.coordination import connection
+        with patch("scripts.portal_runtime.redis.Redis.info", side_effect=OSError):
+            from scripts.portal_runtime import connection
 
             with connection("unused", marker) as client:
                 self.assertFalse(probe(client, marker))

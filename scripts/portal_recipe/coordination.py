@@ -16,13 +16,9 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
 
-from .cluster import Abort
+from scripts.portal_runtime import HOST, MARKER, PORT, READY, USER, connection, probe
 
-PORT = 46379
-HOST = "127.0.0.1"
-MARKER = "trial:coordination"
-READY = "trial:validated-run"
-USER = "coordination"
+from .cluster import Abort
 
 
 def tls_files(directory):
@@ -92,35 +88,6 @@ user {USER} on #{digest} ~* &* +@read +@write +@connection +@transaction +@pubsu
 """
 
 
-def connection(ca, password=None):
-    return redis.Redis(
-        host=HOST,
-        port=PORT,
-        username=USER if password else None,
-        password=password,
-        protocol=2,
-        driver_info=None,
-        ssl=True,
-        ssl_cert_reqs="required",
-        ssl_check_hostname=True,
-        ssl_ca_certs=str(ca),
-        socket_connect_timeout=0.5,
-        socket_timeout=0.7,
-        retry=redis.retry.Retry(redis.backoff.NoBackoff(), 0),
-    )
-
-
-def probe(client, marker):
-    try:
-        run_id = client.info("server")["run_id"]
-        return (
-            client.get(MARKER) == marker.encode()
-            and client.get(READY) == run_id.encode()
-        )
-    except (redis.RedisError, OSError, KeyError):
-        return False
-
-
 class Coordination:
     def __init__(self, trial):
         self.trial = trial
@@ -141,9 +108,9 @@ class Coordination:
 
     def options(self):
         return {
-            "TRIAL_REDIS_PASSWORD": self.password,
-            "TRIAL_REDIS_MARKER": self.marker,
-            "TRIAL_REDIS_CA": str(self.ca),
+            "PORTAL_REDIS_PASSWORD": self.password,
+            "PORTAL_REDIS_MARKER": self.marker,
+            "PORTAL_REDIS_CA": str(self.ca),
             "SSL_CERT_FILE": str(self.ca),
         }
 

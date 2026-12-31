@@ -126,22 +126,14 @@ class Trial:
 
             self.coordination = Coordination(self)
             self.channels.worker_ports = (4101, 4104)
-            config = config.replace(
-                "general_settings:",
-                """general_settings:
-  fail_closed_rate_limit_enforcement: true
-  coordination_redis:
-    host: 127.0.0.1
-    port: 46379
-    username: coordination
-    password: os.environ/TRIAL_REDIS_PASSWORD
-    ssl: true
-    ssl_cert_reqs: required
-    ssl_check_hostname: true
-    ssl_ca_certs: os.environ/TRIAL_REDIS_CA
-    socket_connect_timeout: 0.5
-    socket_timeout: 0.7""",
-            )
+            import yaml
+
+            from scripts.portal_runtime import PROFILE, check_profile
+
+            profile = check_profile(PROFILE)
+            profile["model_list"] = yaml.safe_load(CONFIG)["model_list"]
+            profile["litellm_settings"]["request_timeout"] = 15
+            config = yaml.safe_dump(profile)
         self.config.write_text(config, encoding="utf-8")
 
     def record(self, step, status):
@@ -169,7 +161,7 @@ class Trial:
             GRACEFUL_SHUTDOWN_TIMEOUT="8",
         )
         if self.coordination:
-            env.update(self.coordination.options())
+            env.update(self.coordination.options(), TRIAL_REDIS_MODE="1")
         for port in self.channels.worker_ports:
             self.guard.check()
             self.workers[port] = subprocess.Popen(
