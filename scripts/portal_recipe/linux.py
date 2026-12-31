@@ -111,20 +111,52 @@ class Engine:
         self.trial.record("Arrêt Ollama", 1)
 
 
-def agent_route(process, port):
-    from benchmarks.agents.linux_runner import forbidden_route
-
+def agent_route(process, port, *, standalone=False, record=None):
+    """Le serveur privé OpenCode utilise une socket éphémère détenue par le client."""
     try:
-        return forbidden_route(process, port)
+        children = [process, *process.children(recursive=True)]
+        sockets = [
+            item for child in children for item in child.net_connections(kind="inet")
+        ]
+    except psutil.NoSuchProcess:
+        return False
     except psutil.AccessDenied:
-        # Certains sous-processus ferment l'accès à leurs descripteurs pendant leur sortie.
-        # Vérifier toutes les connexions du namespace, y compris les sockets sans PID.
         check_isolation()
         return any(
             (item.raddr and item.raddr.ip not in ("127.0.0.1", "::1"))
             or (item.status == psutil.CONN_LISTEN and item.laddr.ip != "127.0.0.1")
             for item in psutil.net_connections(kind="inet")
         )
+    local = {"127.0.0.1", "::1"}
+    allowed = {port}
+    if standalone:
+        allowed.update(
+            item.laddr.port
+            for item in sockets
+            if item.status == psutil.CONN_LISTEN
+            and item.laddr.ip in local
+            and item.laddr.port >= 1024
+        )
+        # L'adresse de découverte désactivée du profil est un port fermé.
+        if not any(
+            item.status == psutil.CONN_LISTEN and item.laddr.port == 1
+            for item in psutil.net_connections(kind="inet")
+        ):
+            allowed.add(1)
+    for item in sockets:
+        if item.status == psutil.CONN_LISTEN and (
+            item.laddr.ip not in local or not standalone
+        ):
+            if record:
+                record("Écoute refusée", [item.laddr.ip in local, item.laddr.port])
+            return True
+        if item.raddr and (
+            item.raddr.ip not in local or item.raddr.port not in allowed
+        ):
+            if record:
+                record("Destination refusée", [item.raddr.ip in local, item.raddr.port])
+            return True
+    return False
 
 
 def execute_agent(trial, args, work, env):
@@ -138,7 +170,13 @@ def execute_agent(trial, args, work, env):
 
     check_isolation()
     started = time.monotonic()
-    code, output, stop = execute(args, work, env, CPU(), 4103, network=agent_route)
+
+    def network(process, port):
+        return agent_route(
+            process, port, standalone="--standalone" in args, record=trial.record
+        )
+
+    code, output, stop = execute(args, work, env, CPU(), 4103, network=network)
     trial.record("Durée " + trial.phase, round(time.monotonic() - started, 2))
     trial.record("Sortie " + trial.phase, [code, len(output)])
     if code or stop:

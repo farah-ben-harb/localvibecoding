@@ -19,6 +19,7 @@ from scripts.portal_recipe.cluster import MINIMUM, Abort, Guard
 from scripts.portal_recipe.coordination import configuration
 from scripts.portal_recipe.e2e import correct_code, preflight
 from scripts.portal_recipe.fixture import CHAT, MESSAGES, RESPONSES, Fixture, prompt
+from scripts.portal_recipe.linux import agent_route
 from scripts.portal_recipe.provision import MODEL_BYTES, layers
 from scripts.portal_recipe.quotas import call, totals_match
 from scripts.portal_recipe.report import publish
@@ -354,7 +355,39 @@ class RecipeBoundaryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             layers(manifest)
 
+    def test_standalone_connections_are_private_and_owned(self):
+        def socket(port, *, host="127.0.0.1", listen=False):
+            addr = SimpleNamespace(ip=host, port=port)
+            return SimpleNamespace(
+                laddr=addr,
+                raddr=None if listen else addr,
+                status="LISTEN" if listen else "ESTABLISHED",
+            )
+
+        sockets = [socket(4103), socket(21001, listen=True), socket(21001)]
+        process = SimpleNamespace(
+            children=lambda **kwargs: [], net_connections=lambda **kwargs: sockets
+        )
+        with patch(
+            "scripts.portal_recipe.linux.psutil.net_connections", return_value=[]
+        ):
+            self.assertFalse(agent_route(process, 4103, standalone=True))
+            self.assertTrue(agent_route(process, 4103))
+            for forbidden in (
+                socket(11434),
+                socket(4102),
+                socket(4103, host="192.0.2.1"),
+                socket(21002, host="0.0.0.0", listen=True),
+            ):
+                sockets.append(forbidden)
+                self.assertTrue(agent_route(process, 4103, standalone=True))
+                sockets.pop()
+
     def test_code_is_checked_without_running_it(self):
+        self.assertTrue(correct_code("```python\ndef double(x): return x * 2\n```"))
+        self.assertFalse(
+            correct_code("```python\nprint(1)\ndef double(x): return x * 2\n```")
+        )
         self.assertTrue(correct_code("def double(x):\n    return x * 2"))
         self.assertFalse(correct_code("def double(x): return x + 2"))
         self.assertFalse(correct_code("print(1)\ndef double(x): return x * 2"))

@@ -142,6 +142,13 @@ def wizard(trial, student, key, agent):
 def correct_code(text):
     if len(text) > 1024:
         return False
+    lines = text.strip().splitlines()
+    if (
+        len(lines) >= 3
+        and lines[0] in ("```", "```python", "```py")
+        and lines[-1] == "```"
+    ):
+        text = "\n".join(lines[1:-1])
     try:
         return ast.dump(ast.parse(text)) == ast.dump(
             ast.parse("def double(x): return x * 2")
@@ -246,7 +253,13 @@ def run_agent(trial, key, agent, profile, case):
     if not passed:
         trial.record(
             "Verdict " + trial.phase,
-            {"tools": len(calls), "attempted": attempted, "length": len(text)},
+            {
+                "tools": len(calls),
+                "attempted": attempted,
+                "length": len(text),
+                "fenced": text.startswith("```"),
+                "function": "def double(" in text,
+            },
         )
         raise Abort("résultat agent")
     trial.record(
