@@ -364,7 +364,9 @@ class RecipeBoundaryTests(unittest.TestCase):
                 status="LISTEN" if listen else "ESTABLISHED",
             )
 
-        sockets = [socket(4103), socket(21001, listen=True), socket(21001)]
+        incoming = socket(21001)
+        incoming.raddr = SimpleNamespace(ip="127.0.0.1", port=54782)
+        sockets = [socket(4103), socket(21001, listen=True), socket(21001), incoming]
         process = SimpleNamespace(
             children=lambda **kwargs: [], net_connections=lambda **kwargs: sockets
         )

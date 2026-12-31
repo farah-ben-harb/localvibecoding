@@ -129,14 +129,16 @@ def agent_route(process, port, *, standalone=False, record=None):
         )
     local = {"127.0.0.1", "::1"}
     allowed = {port}
+    private_ports = set()
     if standalone:
-        allowed.update(
+        private_ports.update(
             item.laddr.port
             for item in sockets
             if item.status == psutil.CONN_LISTEN
             and item.laddr.ip in local
             and item.laddr.port >= 1024
         )
+        allowed.update(private_ports)
         # L'adresse de découverte désactivée du profil est un port fermé.
         if not any(
             item.status == psutil.CONN_LISTEN and item.laddr.port == 1
@@ -150,11 +152,23 @@ def agent_route(process, port, *, standalone=False, record=None):
             if record:
                 record("Écoute refusée", [item.laddr.ip in local, item.laddr.port])
             return True
+        # Une connexion acceptée par le serveur privé présente le port source
+        # éphémère du client comme destination dans /proc/net/tcp.
+        incoming = item.laddr.ip in local and item.laddr.port in private_ports
         if item.raddr and (
-            item.raddr.ip not in local or item.raddr.port not in allowed
+            item.raddr.ip not in local
+            or (not incoming and item.raddr.port not in allowed)
         ):
             if record:
-                record("Destination refusée", [item.raddr.ip in local, item.raddr.port])
+                record(
+                    "Destination refusée",
+                    [
+                        item.raddr.ip in local,
+                        item.raddr.port,
+                        item.laddr.port,
+                        item.status,
+                    ],
+                )
             return True
     return False
 
