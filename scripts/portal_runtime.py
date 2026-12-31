@@ -235,10 +235,14 @@ class AgentEntrance:
                     if path == CHAT and options["json"].get("stream"):
                         options["json"]["stream_options"] = {"include_usage": True}
                         if self.single_word:
-                            # Borne de génération du scénario monosyllabique, avant appel au moteur.
-                            options["json"]["stop"] = [" ", "\n", ".", "<|"]
+                            # Arrêt aux délimiteurs de dialogue et de paragraphe du scénario court.
+                            options["json"]["stop"] = [
+                                "<|im_end|>",
+                                "<|im_start|>",
+                                "\n\n",
+                            ]
                             options["json"]["max_tokens"] = min(
-                                8, options["json"]["max_tokens"]
+                                32, options["json"]["max_tokens"]
                             )
             except (ValueError, KeyError, TypeError, AttributeError) as exc:
                 if self.rejections is not None:

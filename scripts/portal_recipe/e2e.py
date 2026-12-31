@@ -209,7 +209,7 @@ def run_agent(trial, key, agent, profile, case):
         # Le libellé de la fiche du modèle est fourni par l'assistant du portail.
         generated["providers"]["lab"]["models"][MODEL]["name"] = MODEL
         generated["agents"]["lab"]["system"] = (
-            "Answer the user directly in plain text. No tools or commentary."
+            "Answer in one word. Stop immediately after that word."
         )
         generated["agents"]["lab"]["temperature"] = 0
         if (
@@ -262,6 +262,27 @@ def run_agent(trial, key, agent, profile, case):
             case, calls, text, None, None
         )
     if not passed:
+        if agent == "opencode":
+            kinds = {
+                "text",
+                "error",
+                "reasoning",
+                "step_start",
+                "step_finish",
+                "tool_use",
+            }
+            events = [
+                json.loads(line)
+                for line in result.stdout.splitlines()
+                if line.startswith(b"{")
+            ]
+            trial.record(
+                "Événements OpenCode",
+                [
+                    event.get("type") if event.get("type") in kinds else "autre"
+                    for event in events
+                ],
+            )
         trial.record(
             "Verdict " + trial.phase,
             {
@@ -271,6 +292,8 @@ def run_agent(trial, key, agent, profile, case):
                 "fenced": text.startswith("```"),
                 "function": "def double(" in text,
                 "starts_ok": text.startswith("OK"),
+                "contains_tag": "<|" in text,
+                "contains_escape": "\x1b" in text,
                 "ends_ok": text.endswith("OK"),
                 "thinking": "<think>" in text,
                 "lines": len(text.splitlines()),
