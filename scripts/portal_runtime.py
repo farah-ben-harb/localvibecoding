@@ -180,7 +180,14 @@ class AgentEntrance:
         if (
             not scope.get("client")
             or scope["client"][0] != HOST
-            or request.url.query
+            or (
+                request.url.query
+                and not (
+                    request.method == "POST"
+                    and path == MESSAGES
+                    and request.url.query == "beta=true"
+                )
+            )
             or len(credentials) != 1
             or not credentials[0].startswith("Bearer sk-")
             or any(
@@ -224,7 +231,52 @@ class AgentEntrance:
                 options["json"] = prepare(body, path, {MODEL})
             except (ValueError, KeyError, TypeError, AttributeError) as exc:
                 if self.rejections is not None:
-                    self.rejections.append(["corps", type(exc).__name__, len(body)])
+                    import json
+
+                    try:
+                        data = json.loads(body)
+                    except (ValueError, RecursionError):
+                        data = {}
+                    keys = (
+                        "model",
+                        "stream",
+                        "messages",
+                        "system",
+                        "tools",
+                        "output_config",
+                        "thinking",
+                        "context_management",
+                        "metadata",
+                        "max_tokens",
+                        "temperature",
+                        "parallel_tool_calls",
+                        "stream_options",
+                        "reasoning_effort",
+                        "tool_choice",
+                        "top_p",
+                        "max_completion_tokens",
+                        "stop_sequences",
+                        "user",
+                        "store",
+                        "service_tier",
+                        "max_output_tokens",
+                        "extra_body",
+                        "provider",
+                        "cache_control",
+                    )
+                    known = (
+                        [k for k in keys if k in data] if isinstance(data, dict) else []
+                    )
+                    self.rejections.append(
+                        [
+                            "corps",
+                            type(exc).__name__,
+                            len(body),
+                            known,
+                            len(data) if isinstance(data, dict) else None,
+                            isinstance(data, dict) and data.get("model") == MODEL,
+                        ]
+                    )
                 return await Response(status_code=400)(scope, receive, send)
         elif route != ("GET", "/v1/models"):
             if self.rejections is not None:

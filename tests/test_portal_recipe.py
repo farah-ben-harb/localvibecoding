@@ -284,7 +284,17 @@ class RecipeBoundaryTests(unittest.TestCase):
             for path in (MESSAGES, CHAT):
                 response = client.post(path, json=prompt(MODEL))
                 self.assertEqual((response.status_code, response.content), (429, b""))
-            self.assertEqual(calls, [MESSAGES, CHAT])
+            self.assertEqual(
+                client.post(MESSAGES + "?beta=true", json=prompt(MODEL)).status_code,
+                429,
+            )
+            for path in (
+                MESSAGES + "?beta=true&other=1",
+                MESSAGES + "?beta=false",
+                CHAT + "?beta=true",
+            ):
+                self.assertEqual(client.post(path, json=prompt(MODEL)).status_code, 403)
+            self.assertEqual(calls, [MESSAGES, CHAT, MESSAGES])
 
     def test_admission_fails_when_coordination_cannot_be_verified(self):
         marker = secrets.token_urlsafe(24)

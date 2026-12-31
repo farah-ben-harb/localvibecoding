@@ -194,11 +194,14 @@ def run_agent(trial, key, agent, profile, case):
     else:
         generated = json.loads((work / filename).read_text(encoding="utf-8"))
         base = json.loads(config)
+        # Le libellé de la fiche du modèle est fourni par l'assistant du portail.
+        generated["providers"]["lab"]["models"][MODEL]["name"] = MODEL
         if (
             generated["providers"] != base["providers"]
             or generated["policies"] != base["policies"]
         ):
             raise Abort("fournisseur OpenCode")
+        (work / filename).write_text(json.dumps(generated), encoding="utf-8")
     before = len(trial.entrance.events)
     rejected = len(trial.entrance.rejections)
     if sys.platform == "linux":
