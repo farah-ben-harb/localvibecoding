@@ -17,7 +17,7 @@ from starlette.testclient import TestClient
 from scripts.portal_recipe.channels import Channels
 from scripts.portal_recipe.cluster import MINIMUM, Abort, Guard
 from scripts.portal_recipe.coordination import configuration
-from scripts.portal_recipe.e2e import correct_code, preflight
+from scripts.portal_recipe.e2e import correct_code, correct_sum, preflight
 from scripts.portal_recipe.fixture import CHAT, MESSAGES, RESPONSES, Fixture, prompt
 from scripts.portal_recipe.linux import agent_route
 from scripts.portal_recipe.provision import MODEL_BYTES, layers
@@ -384,6 +384,12 @@ class RecipeBoundaryTests(unittest.TestCase):
                 sockets.append(forbidden)
                 self.assertTrue(agent_route(process, 4103, standalone=True))
                 sockets.pop()
+
+    def test_arithmetic_requires_a_single_correct_result(self):
+        for result in ("31", "12 + 19 = 31.", "The result is 31."):
+            self.assertTrue(correct_sum(result))
+        for result in ("", "312", "-31", "12 + 19 = 30", "31 or 32", "3.31"):
+            self.assertFalse(correct_sum(result))
 
     def test_code_is_checked_without_running_it(self):
         self.assertTrue(correct_code("```python\ndef double(x): return x * 2\n```"))

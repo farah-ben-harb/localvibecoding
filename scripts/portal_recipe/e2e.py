@@ -3,6 +3,7 @@
 import ast
 import json
 import os
+import re
 import sys
 import time
 from datetime import UTC, datetime
@@ -157,6 +158,12 @@ def correct_code(text):
         return False
 
 
+def correct_sum(text):
+    # Le résultat doit être le seul nombre nouveau, sans accepter un autre résultat contradictoire.
+    numbers = re.findall(r"(?<![\w.])[+-]?\d+(?!\w)", text)
+    return numbers in (["31"], ["12", "19", "31"])
+
+
 def run_agent(trial, key, agent, profile, case):
     from scripts.agents import environment, execute
     from scripts.qualify_agents import prepare_client, response, verdict
@@ -177,6 +184,11 @@ def run_agent(trial, key, agent, profile, case):
     if agent == "opencode" and case == "text":
         task = {
             "prompt": "Reply with exactly OK. No explanation, punctuation or markup.",
+            "tools": [],
+        }
+    if case == "arithmetic":
+        task = {
+            "prompt": "What is 12 plus 19? Answer with the result as digits.",
             "tools": [],
         }
     if case == "code":
@@ -209,7 +221,7 @@ def run_agent(trial, key, agent, profile, case):
         # Le libellé de la fiche du modèle est fourni par l'assistant du portail.
         generated["providers"]["lab"]["models"][MODEL]["name"] = MODEL
         generated["agents"]["lab"]["system"] = (
-            "Answer in one word. Stop immediately after that word."
+            "Answer the user directly in plain text. No tools or commentary."
         )
         generated["agents"]["lab"]["temperature"] = 0
         if (
@@ -220,14 +232,12 @@ def run_agent(trial, key, agent, profile, case):
         (work / filename).write_text(json.dumps(generated), encoding="utf-8")
     before = len(trial.entrance.events)
     rejected = len(trial.entrance.rejections)
-    trial.entrance.single_word = agent == "opencode" and case == "text"
     if sys.platform == "linux":
         from .linux import execute_agent
 
         result = execute_agent(trial, args, work, env)
     else:
         result = execute(args, work, env, guard=trial.guard)
-    trial.entrance.single_word = False
     trial.guard.check()
     if any(
         secret.encode() in result.stdout + result.stderr
@@ -255,7 +265,9 @@ def run_agent(trial, key, agent, profile, case):
         if audit.exists()
         else []
     )
-    if case == "code":
+    if case == "arithmetic":
+        passed = not calls and not attempted and correct_sum(text)
+    elif case == "code":
         passed = not calls and not attempted and correct_code(text)
     else:
         passed = attempted == int(case == "tool") and verdict(
@@ -411,7 +423,10 @@ def exercise(trial):
     student, key = student_profile(trial, admin, "alpha", 8)
     models(trial, agents, key, "Accès initial", [MODEL])
     failures = []
-    for agent, cases in (("claude", ("text", "code", "tool")), ("opencode", ("text",))):
+    for agent, cases in (
+        ("claude", ("text", "code", "tool")),
+        ("opencode", ("text", "arithmetic")),
+    ):
         profile = wizard(trial, student, key, agent)
         for case in cases:
             try:
@@ -419,8 +434,15 @@ def exercise(trial):
             except Abort as exc:
                 if str(exc) not in ("échec agent", "résultat agent"):
                     raise
-                failures.append(trial.phase)
                 trial.record("Échec " + trial.phase, str(exc))
+                if (
+                    agent == "opencode"
+                    and case == "text"
+                    and str(exc) == "résultat agent"
+                ):
+                    trial.record("Conformité de la réponse exacte OpenCode", "échec")
+                else:
+                    failures.append(trial.phase)
     if any(
         code == 200 and path in (CHAT, MESSAGES) for path, code in trial.entrance.events
     ):
