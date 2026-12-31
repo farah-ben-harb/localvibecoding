@@ -208,3 +208,33 @@ flowchart LR
 ```
 
 Le [rapport de recette](portal-e2e-validation.md) précise les contrôles exécutés et les étapes encore suspendues.
+
+### Recette Ubuntu isolée
+
+Le [workflow CPU](portal-e2e-ubuntu.md) démarre les services dans un espace réseau distinct, après vérification des binaires et du manifeste. L’étudiant utilise la même clé virtuelle dans deux processus séquentiels. Les profils des agents sont temporaires. Le registre de consommation de LiteLLM est lu via le canal administratif privé du portail.
+
+```mermaid
+sequenceDiagram
+    participant E as Étudiant de recette
+    participant P as Portail
+    participant A as Entrée agents
+    participant L as LiteLLM
+    participant R as Redis TLS
+    participant Q as Ollama
+    E->>P: Connexion et création
+    P->>L: Synchronisation et émission de la clé
+    P-->>E: Secret affiché une fois
+    loop Claude Code puis OpenCode
+        E->>P: Vérification et configuration
+        E->>A: Requête avec la même clé
+        A->>L: Route textuelle autorisée
+        L->>R: Admission par identité
+        L->>Q: Génération locale
+        Q-->>E: Réponse via LiteLLM et l’entrée agents
+    end
+    E->>P: Consultation des statistiques
+    P->>L: Lecture des agrégats PostgreSQL
+    E->>P: Rotation puis révocation
+    E->>A: Vérification des titres invalidés
+    A-->>E: Refus HTTP 401
+```

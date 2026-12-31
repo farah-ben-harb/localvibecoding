@@ -86,7 +86,7 @@ The [local demo](docs/portal-guide.md) provides student and administrator dashbo
 
 The [LiteLLM client](docs/portal-litellm-client.md) passed [offline validation](docs/portal-integration-validation.md) and [isolated administrative acceptance](docs/portal-admin-recipe-report.md) without inference. The [Ubuntu quota qualification](docs/portal-quota-ci.md) identified a rate-counter reset after a proxy restart. The [Redis qualification](docs/portal-redis-validation.md) verified shared limits across two workers, key rotation, a Redis crash and worker restarts.
 
-The [phase 11 quater report](docs/portal-e2e-validation.md) documents the shared Redis admission control and the local preflight. The end-to-end run is suspended pending sufficient memory, Claude Code CLI and a dedicated TLS-enabled Redis binary.
+The [Windows preflight](docs/portal-e2e-validation.md) documented the local resource limits. The [Ubuntu CPU acceptance report](docs/portal-e2e-ubuntu.md) records the real Qwen3 1.7B sessions with Claude Code and OpenCode, the shared key, the quota tests and the remaining response-format observations.
 
 ## Tests and verification
 

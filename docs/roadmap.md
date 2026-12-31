@@ -116,7 +116,8 @@
 
 - [x] Partager le [contrôle d’admission Redis](adr/0014-portal-local-runtime.md) entre le profil d’exploitation local et la qualification Ubuntu.
 - [x] Vérifier les prérequis locaux et consigner le [diagnostic de suspension](portal-e2e-validation.md).
-- [ ] Reprendre avec une marge mémoire suffisante, le CLI Claude Code et un Redis TLS dédié. Vérifier les deux agents, Qwen3 1.7B, MCP et les statistiques.
+- [x] Exécuter les deux agents et Qwen3 1.7B sur le [runner Ubuntu isolé](portal-e2e-ubuntu.md). Vérifier le code, MCP, la consommation, les quotas, la rotation et la révocation.
+- [ ] Confirmer la reproductibilité du contenu OpenCode avec le [protocole machine 5](portal-e2e-machine5.md).
 - [ ] Obtenir la validation de la recette complète avant la phase 12.
 
 ## Qualification des clients et transfert GPU

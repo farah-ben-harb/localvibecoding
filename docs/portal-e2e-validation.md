@@ -2,7 +2,9 @@
 
 [Issue #23](https://github.com/farah-ben-harb/localvibecoding/issues/23) · [PR #24](https://github.com/farah-ben-harb/localvibecoding/pull/24) · [ADR 0014](adr/0014-portal-local-runtime.md)
 
-**Recette locale suspendue au diagnostic.** La qualification Ubuntu emploie les API réelles du portail, de LiteLLM, de PostgreSQL et de Redis avec un fournisseur déterministe. Les résultats d’inférence des deux CLI avec Qwen restent à mesurer.
+**Recette Windows suspendue au diagnostic.** La [suite sur Ubuntu](portal-e2e-ubuntu.md) documente les essais avec les deux clients et le modèle réel.
+
+Lors du diagnostic Windows, la qualification Ubuntu employait les API réelles du portail, de LiteLLM, de PostgreSQL et de Redis avec un fournisseur déterministe. Les résultats d’inférence des deux CLI avec Qwen restaient à mesurer.
 
 ## Diagnostic du 31 décembre 2026
 
