@@ -174,6 +174,8 @@ def run_agent(trial, key, agent, profile, case):
     else:
         env = environment(work)
     task = None
+    if agent == "opencode" and case == "text":
+        task = {"prompt": "Reply with exactly OK. No explanation, punctuation or markup.", "tools": []}
     if case == "code":
         task = {
             "prompt": "Return only Python code. Define double(x) returning x * 2.",
@@ -203,6 +205,8 @@ def run_agent(trial, key, agent, profile, case):
         base = json.loads(config)
         # Le libellé de la fiche du modèle est fourni par l'assistant du portail.
         generated["providers"]["lab"]["models"][MODEL]["name"] = MODEL
+        generated["agents"]["lab"]["system"] = "Answer the user directly in plain text. No tools or commentary."
+        generated["agents"]["lab"]["temperature"] = 0
         if (
             generated["providers"] != base["providers"]
             or generated["policies"] != base["policies"]
@@ -259,6 +263,10 @@ def run_agent(trial, key, agent, profile, case):
                 "length": len(text),
                 "fenced": text.startswith("```"),
                 "function": "def double(" in text,
+                "starts_ok": text.startswith("OK"),
+                "ends_ok": text.endswith("OK"),
+                "thinking": "<think>" in text,
+                "lines": len(text.splitlines()),
             },
         )
         raise Abort("résultat agent")
@@ -391,6 +399,7 @@ def exercise(trial):
     models(trial, agents, rotated, "Nouvelle clé", [MODEL])
     revoke(trial, student, agents, rotated, "alpha")
     rate_probe(trial, agents, admin)
+    trial.phase = "verdict"
     if failures:
         raise Abort("scénarios incomplets")
 

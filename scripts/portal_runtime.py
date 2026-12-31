@@ -229,6 +229,10 @@ class AgentEntrance:
                 body.extend(chunk)
             try:
                 options["json"] = prepare(body, path, {MODEL})
+                if self.guard:
+                    options["json"]["temperature"] = 0
+                    if path == CHAT and options["json"].get("stream"):
+                        options["json"]["stream_options"] = {"include_usage": True}
             except (ValueError, KeyError, TypeError, AttributeError) as exc:
                 if self.rejections is not None:
                     import json
