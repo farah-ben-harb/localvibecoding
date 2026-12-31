@@ -169,6 +169,7 @@ class AgentEntrance:
         self.guard = guard
         self.blocked = blocked
         self.events = [] if guard else None
+        self.rejections = [] if guard else None
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
@@ -197,6 +198,17 @@ class AgentEntrance:
                 )
             )
         ):
+            if self.rejections is not None:
+                self.rejections.append(
+                    [
+                        "auth",
+                        path in (MESSAGES, CHAT),
+                        bool(request.url.query),
+                        request.url.query == "beta=true",
+                        len(credentials),
+                        "x-api-key" in request.headers,
+                    ]
+                )
             return await Response(status_code=403)(scope, receive, send)
         if self.guard and self.guard.low.is_set():
             return await Response(status_code=503)(scope, receive, send)
@@ -210,9 +222,15 @@ class AgentEntrance:
                 body.extend(chunk)
             try:
                 options["json"] = prepare(body, path, {MODEL})
-            except (ValueError, KeyError, TypeError, AttributeError):
+            except (ValueError, KeyError, TypeError, AttributeError) as exc:
+                if self.rejections is not None:
+                    self.rejections.append(["corps", type(exc).__name__, len(body)])
                 return await Response(status_code=400)(scope, receive, send)
         elif route != ("GET", "/v1/models"):
+            if self.rejections is not None:
+                self.rejections.append(
+                    ["route", path in ("/v1/messages/count_tokens", "/v1/responses")]
+                )
             return await Response(status_code=403)(scope, receive, send)
         headers = {"Authorization": credentials[0], "x-trial-channel": self.proof}
         if path == MESSAGES:

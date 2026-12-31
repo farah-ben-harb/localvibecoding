@@ -200,6 +200,7 @@ def run_agent(trial, key, agent, profile, case):
         ):
             raise Abort("fournisseur OpenCode")
     before = len(trial.entrance.events)
+    rejected = len(trial.entrance.rejections)
     if sys.platform == "linux":
         from .linux import execute_agent
 
@@ -207,9 +208,16 @@ def run_agent(trial, key, agent, profile, case):
     else:
         result = execute(args, work, env, guard=trial.guard)
     trial.guard.check()
+    if any(
+        secret.encode() in result.stdout + result.stderr
+        for secret in trial.channels.secrets
+    ):
+        raise Abort("secret en sortie agent")
     events = trial.entrance.events[before:]
     route = MESSAGES if agent == "claude" else CHAT
     trial.record("HTTP " + trial.phase, events)
+    if trial.entrance.rejections[rejected:]:
+        trial.record("Refus " + trial.phase, trial.entrance.rejections[rejected:])
     if result.stop in ("RAM", "route interdite"):
         raise Abort("arrêt de sécurité")
     if (
@@ -219,11 +227,6 @@ def run_agent(trial, key, agent, profile, case):
         or any(status != 200 for _, status in events)
     ):
         raise Abort("échec agent")
-    if any(
-        secret.encode() in result.stdout + result.stderr
-        for secret in trial.channels.secrets
-    ):
-        raise Abort("secret en sortie agent")
     text, attempted = response(result.stdout.decode("utf-8"))
     audit = work.parent / "calls.jsonl"
     calls = (
@@ -277,20 +280,78 @@ def dashboard(trial, student):
     raise Abort("statistiques incomplètes ou divergentes")
 
 
+def student_profile(trial, admin, name, rpm):
+    student = login(trial, name)
+    path = f"/api/admin/users/{trial.users[name]}"
+    policy = {"enabled": True, "models": [MODEL], "quota": {"rpm": rpm, "tpm": 32768}}
+    verify(trial, "Profil " + name, admin.put(path, json=policy), (200,))
+    verify(
+        trial, "Synchronisation " + name, admin.post(path + "/sync", json={}), (200,)
+    )
+    user = student.get("/api/session").json()["user"]
+    trial.gateway.confirm_identity(user)
+    if (user["rpm"], user["tpm"], user["models"]) != (rpm, 32768, [MODEL]):
+        raise Abort("limites par identité")
+    trial.record("Limites relues " + name, [rpm, 32768])
+    return student, issue(trial, student, "Création " + name)
+
+
+def revoke(trial, student, agents, key, label):
+    verify(
+        trial,
+        "Révocation " + label,
+        student.post(f"/api/keys/{key['alias']}/revoke", json=operation()),
+        (200,),
+    )
+    models(trial, agents, key, "Accès après révocation " + label, None)
+
+
+def rate_probe(trial, agents, admin):
+    trial.phase = "quota réel"
+    student, key = student_profile(trial, admin, "beta", 1)
+    body = {
+        "model": MODEL,
+        "messages": [{"role": "user", "content": "Reply only OK. /no_think"}],
+        "max_tokens": 12,
+        "stream": False,
+    }
+    agents.timeout = httpx.Timeout(90, connect=3)
+
+    def request(label, key, expected):
+        auth = {"authorization": "Bearer " + key["secret"]}
+        return verify(
+            trial, label, agents.post(CHAT, json=body, headers=auth), (expected,)
+        )
+
+    while time.time() % 60 > 8:
+        trial.guard.check()
+        time.sleep(0.25)
+    window = int(time.time() // 60)
+    start = time.monotonic()
+    response = request("Qwen direct B", key, 200).json()
+    usage = response["usage"]
+    if not response["choices"][0]["message"]["content"].strip():
+        raise Abort("réponse Qwen vide")
+    tokens = [usage["prompt_tokens"], usage["completion_tokens"]]
+    if any(type(n) is not int or n <= 0 for n in tokens):
+        raise Abort("usage Qwen absent")
+    trial.record("Jetons Qwen B", tokens)
+    if int(time.time() // 60) != window:
+        raise Abort("fenêtre expirée au chargement du modèle")
+    request("Limite RPM B", key, 429)
+    rotated = issue(trial, student, "Rotation B", f"/api/keys/{key['alias']}/rotate")
+    models(trial, agents, key, "Ancienne clé B", None)
+    request("Limite RPM B après rotation", rotated, 429)
+    trial.record("Durée de la fenêtre testée", round(time.monotonic() - start, 2))
+    if int(time.time() // 60) != window:
+        raise Abort("fenêtre expirée après rotation")
+    revoke(trial, student, agents, rotated, "beta")
+
+
 def exercise(trial):
     agents = transport(trial)
     admin = login(trial, "admin")
-    student = login(trial, "alpha")
-    path = f"/api/admin/users/{trial.users['alpha']}"
-    policy = {"enabled": True, "models": [MODEL], "quota": {"rpm": 8, "tpm": 32768}}
-    verify(trial, "Profil étudiant", admin.put(path, json=policy), (200,))
-    verify(trial, "Synchronisation", admin.post(path + "/sync", json={}), (200,))
-    user = student.get("/api/session").json()["user"]
-    trial.gateway.confirm_identity(user)
-    if (user["rpm"], user["tpm"], user["models"]) != (8, 32768, [MODEL]):
-        raise Abort("limites par identité")
-    trial.record("Limites relues", [8, 32768])
-    key = issue(trial, student, "Création")
+    student, key = student_profile(trial, admin, "alpha", 8)
     models(trial, agents, key, "Accès initial", [MODEL])
     failures = []
     for agent, cases in (("claude", ("text", "code", "tool")), ("opencode", ("text",))):
@@ -312,13 +373,8 @@ def exercise(trial):
     rotated = issue(trial, student, "Rotation", f"/api/keys/{key['alias']}/rotate")
     models(trial, agents, key, "Ancienne clé", None)
     models(trial, agents, rotated, "Nouvelle clé", [MODEL])
-    verify(
-        trial,
-        "Révocation",
-        student.post(f"/api/keys/{rotated['alias']}/revoke", json=operation()),
-        (200,),
-    )
-    models(trial, agents, rotated, "Accès après révocation", None)
+    revoke(trial, student, agents, rotated, "alpha")
+    rate_probe(trial, agents, admin)
     if failures:
         raise Abort("scénarios incomplets")
 

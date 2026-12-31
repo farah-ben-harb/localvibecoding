@@ -111,6 +111,22 @@ class Engine:
         self.trial.record("Arrêt Ollama", 1)
 
 
+def agent_route(process, port):
+    from benchmarks.agents.linux_runner import forbidden_route
+
+    try:
+        return forbidden_route(process, port)
+    except psutil.AccessDenied:
+        # Certains sous-processus ferment l'accès à leurs descripteurs pendant leur sortie.
+        # Vérifier toutes les connexions du namespace, y compris les sockets sans PID.
+        check_isolation()
+        return any(
+            (item.raddr and item.raddr.ip not in ("127.0.0.1", "::1"))
+            or (item.status == psutil.CONN_LISTEN and item.laddr.ip != "127.0.0.1")
+            for item in psutil.net_connections(kind="inet")
+        )
+
+
 def execute_agent(trial, args, work, env):
     from benchmarks.agents.linux_runner import execute
 
@@ -122,7 +138,47 @@ def execute_agent(trial, args, work, env):
 
     check_isolation()
     started = time.monotonic()
-    code, output, stop = execute(args, work, env, CPU(), 4103)
+    code, output, stop = execute(args, work, env, CPU(), 4103, network=agent_route)
     trial.record("Durée " + trial.phase, round(time.monotonic() - started, 2))
     trial.record("Sortie " + trial.phase, [code, len(output)])
+    if code or stop:
+        categories = (
+            "login",
+            "not logged in",
+            "auth",
+            "permission",
+            "invalid",
+            "model",
+            "error",
+            "timeout",
+            "connection",
+            "401",
+            "403",
+            "404",
+            "400",
+            "429",
+            "api error",
+            "proxy",
+            "network",
+            "settings",
+            "config",
+            "tool",
+            "mcp",
+            "unsupported",
+            "not found",
+            "fetch",
+            "retry",
+            "no such",
+            "denied",
+            "failed",
+            "error_during_execution",
+            "is_error",
+            "api_key",
+            "invalid_request",
+            "authentication_failed",
+            "api_error",
+            "error_max_turns",
+        )
+        markers = [word for word in categories if word.encode() in output.lower()]
+        trial.record("Diagnostic " + trial.phase, [stop, markers])
     return SimpleNamespace(returncode=code, stdout=output, stderr=b"", stop=stop)

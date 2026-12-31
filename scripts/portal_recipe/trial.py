@@ -380,6 +380,8 @@ class Trial:
             for reason in self.channels.fixture.rejections:
                 self.record("Refus fournisseur", reason)
         if self.local:
+            if hasattr(self, "entrance"):
+                self.record("Refus des agents", self.entrance.rejections)
             self.record(
                 "Routes agents",
                 self.entrance.events if hasattr(self, "entrance") else [],

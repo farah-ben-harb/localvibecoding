@@ -119,7 +119,7 @@ def forbidden_route(process, port):
     return False
 
 
-def execute(command, work, env, monitor, port):
+def execute(command, work, env, monitor, port, *, network=forbidden_route):
     """Own only the detached process group. Never print child output or inherit the parent environment."""
     start = time.monotonic()
     stop = None
@@ -134,7 +134,7 @@ def execute(command, work, env, monitor, port):
                     stop = "timeout"
                 elif psutil.virtual_memory().available < RAM_MIN_MIB * MIB:
                     stop = "RAM"
-                elif forbidden_route(agent, port):
+                elif network(agent, port):
                     stop = "route interdite"
                 elif now >= next_sample:
                     stop = monitor.sample()
