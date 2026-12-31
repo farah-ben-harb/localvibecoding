@@ -121,7 +121,7 @@ class Coordination:
         if self.server is not None:
             raise Abort("Redis déjà lancé")
         env = self.trial.cluster.env.copy()
-        if self.trial.local:
+        if self.trial.local and os.name == "nt":
             binary = ROOT / "artifacts/clients/redis-server.exe"
         else:
             binary = os.environ["TRIAL_REDIS_BINARY"]

@@ -80,7 +80,7 @@ def private_directory(root):
 class Trial:
     def __init__(self, root, guard, *, quotas=False, redis_mode=False, local=False):
         self.local = local
-        if local and (quotas or not redis_mode or sys.platform != "win32"):
+        if local and (quotas or not redis_mode):
             raise Abort("profil local invalide")
         self.guard = guard
         self.initial_mib = guard.check() // 1024**2
@@ -89,6 +89,7 @@ class Trial:
         self.workers = {}
         self.ready = set()
         self.coordination = None
+        self.engine = None
         self.services = []
         self.portal = None
         self.store = Store(root / "portal.sqlite3")
@@ -227,6 +228,12 @@ class Trial:
         self.record("Portail 8766", 200)
 
     def start(self):
+        if self.local and sys.platform == "linux":
+            from .linux import Engine
+
+            self.phase = "Ollama"
+            self.engine = Engine(self)
+            self.engine.start()
         self.phase = "cluster"
         self.cluster.setup()
         self.record("PostgreSQL 55433", "démarré")
@@ -265,10 +272,17 @@ class Trial:
         self.check_listeners()
 
     def check_listeners(self):
-        observed = listeners()
+        observed = listeners(ollama=bool(self.engine))
         expected = {55433, 4101, 4102, 4103, 8766}
         if not self.local:
             expected.add(11436)
+        if self.engine:
+            expected.add(11434)
+            if (
+                self.engine.process.poll() is not None
+                or ("127.0.0.1", 11434, self.engine.process.pid) not in observed
+            ):
+                raise Abort("processus Ollama")
         if self.coordination:
             expected.update({*self.channels.worker_ports, 46379})
             owners = {port: pid for _, port, pid in observed}
@@ -343,6 +357,7 @@ class Trial:
             ),
             ("Redis", self.coordination.stop if self.coordination else None),
             ("cluster", self.cluster.stop),
+            ("Ollama", self.engine.stop if self.engine else None),
         ]:
             if action is None:
                 continue
@@ -371,9 +386,10 @@ class Trial:
             )
         else:
             self.record("Appels au fournisseur", self.channels.provider_requests)
-        self.record("Ports encore ouverts", len(listeners()))
+        remaining = listeners(ollama=bool(self.engine))
+        self.record("Ports encore ouverts", len(remaining))
         self.record("Requêtes refusées du fournisseur", self.channels.provider_denied)
-        if errors or listeners() or self.channels.provider_denied:
+        if errors or remaining or self.channels.provider_denied:
             raise Abort("clôture incomplète")
 
     def close_clients(self):
@@ -437,12 +453,14 @@ def main():
     if local:
         from .e2e import preflight
 
-        if preflight()["blockers"]:
+        diagnostic = preflight()
+        if diagnostic["blockers"]:
+            print("Prérequis", diagnostic["blockers"], flush=True)
             raise Abort("prérequis locaux incomplets")
     redis_mode = "--redis" in sys.argv[1:] or local
     if redis_mode and not local and sys.platform != "linux":
         raise Abort("Redis réservé au runner Linux")
-    if sys.platform == "linux" and not quotas:
+    if sys.platform == "linux" and not (quotas or local):
         raise Abort("qualification explicite requise")
     logging.disable(logging.CRITICAL)
     check_ports()

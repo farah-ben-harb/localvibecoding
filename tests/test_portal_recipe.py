@@ -19,6 +19,7 @@ from scripts.portal_recipe.cluster import MINIMUM, Abort, Guard
 from scripts.portal_recipe.coordination import configuration
 from scripts.portal_recipe.e2e import correct_code, preflight
 from scripts.portal_recipe.fixture import CHAT, MESSAGES, RESPONSES, Fixture, prompt
+from scripts.portal_recipe.provision import MODEL_BYTES, layers
 from scripts.portal_recipe.quotas import call, totals_match
 from scripts.portal_recipe.report import publish
 from scripts.portal_runtime import (
@@ -310,6 +311,7 @@ class RecipeBoundaryTests(unittest.TestCase):
             patch(
                 "scripts.portal_recipe.e2e.psutil.virtual_memory", return_value=memory
             ),
+            patch("scripts.portal_recipe.linux.check_isolation"),
             patch("scripts.portal_recipe.e2e.inventory", return_value=(1359293444, 0)),
             patch("scripts.portal_recipe.e2e.listeners", return_value=[]),
             patch(
@@ -322,6 +324,25 @@ class RecipeBoundaryTests(unittest.TestCase):
         self.assertIn("redis", report["blockers"])
         self.assertEqual(report["floor_mib"], 4096)
         self.assertEqual(report["required_mib"], 7441)
+
+    def test_registry_rejects_multiple_models_and_size_drift(self):
+        manifest = {
+            "config": {"mediaType": "config", "size": 487},
+            "layers": [
+                {"mediaType": "application/vnd.ollama.image.model", "size": 1359279776},
+                {"mediaType": "template", "size": 1723},
+                {"mediaType": "license", "size": 11338},
+                {"mediaType": "params", "size": 120},
+            ],
+        }
+        self.assertEqual(sum(layer["size"] for layer in layers(manifest)), MODEL_BYTES)
+        manifest["layers"][1]["size"] += 1
+        with self.assertRaises(ValueError):
+            layers(manifest)
+        manifest["layers"][1]["size"] -= 1
+        manifest["layers"][1]["mediaType"] = "application/vnd.ollama.image.model"
+        with self.assertRaises(ValueError):
+            layers(manifest)
 
     def test_code_is_checked_without_running_it(self):
         self.assertTrue(correct_code("def double(x):\n    return x * 2"))

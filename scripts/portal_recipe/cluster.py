@@ -60,11 +60,12 @@ class Guard:
         self.thread.join(1)
 
 
-def listeners():
+def listeners(*, ollama=False):
+    ports = (*PORTS, 11434) if ollama else PORTS
     return [
         (c.laddr.ip, c.laddr.port, c.pid)
         for c in psutil.net_connections(kind="tcp")
-        if c.status == psutil.CONN_LISTEN and c.laddr.port in PORTS
+        if c.status == psutil.CONN_LISTEN and c.laddr.port in ports
     ]
 
 

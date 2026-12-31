@@ -5,6 +5,7 @@ on:
     branches: [feat/portal-litellm-integration]
     paths:
       - .github/workflows/portal-quotas.yml
+      - .github/actions/portal-linux/**
       - scripts/portal_recipe/**
       - scripts/portal_runtime.py
       - scripts/agent_protocol.py
@@ -43,76 +44,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12.10'
-      - name: Check Linux and resources before provisioning
-        shell: bash
-        run: |
-          test "$(uname -m)" = x86_64
-          test "$(id -u)" != 0
-          test "$(lsb_release -rs)" = 24.04
-          /usr/lib/postgresql/16/bin/initdb --version
-          /usr/lib/postgresql/16/bin/pg_ctl --version
-          node --version
-          python --version
-          python - <<'PY'
-          import shutil
-          from pathlib import Path
-          memory = int(next(line.split()[1] for line in Path("/proc/meminfo").read_text().splitlines() if line.startswith("MemAvailable:"))) // 1024
-          disk = shutil.disk_usage(".").free // 2**20
-          print(f"Available memory {memory} MiB, disk {disk} MiB")
-          if memory < 4096 or disk < 4096:
-              raise SystemExit("Insufficient resources")
-          PY
-      - name: Extract Ubuntu Redis packages without starting a system service
-        shell: bash
-        run: |
-          cd "$RUNNER_TEMP"
-          mkdir redis-packages redis-bin
-          cd redis-packages
-          mkdir -p lists/partial
-          printf '%s\n' \
-            'deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://archive.ubuntu.com/ubuntu noble universe' \
-            'deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://security.ubuntu.com/ubuntu noble-security universe' > sources.list
-          options=(
-            -o "Dir::State::lists=$PWD/lists"
-            -o "Dir::Etc::sourcelist=$PWD/sources.list"
-            -o Dir::Etc::sourceparts=-
-            -o Acquire::Languages=none
-            -o Acquire::Retries=3
-          )
-          apt-get "${options[@]}" update
-          apt-get "${options[@]}" download redis-server redis-tools libjemalloc2 liblzf1 liblua5.1-0
-          for package in *.deb; do
-            dpkg-deb --extract "$package" "$RUNNER_TEMP/redis-bin"
-          done
-          export LD_LIBRARY_PATH="$RUNNER_TEMP/redis-bin/usr/lib/x86_64-linux-gnu"
-          "$RUNNER_TEMP/redis-bin/usr/bin/redis-server" --version
-      - name: Install hash-verified Python dependencies
-        shell: bash
-        run: |
-          python -m venv .venv312
-          python - <<'PY'
-          import os
-          import re
-          from pathlib import Path
-          lock = Path("config/requirements-windows.lock").read_text()
-          linux, removed = re.subn(r"^pywin32==[^\n]+(?:\n    --hash=[^\n]+)+", "", lock, flags=re.M)
-          if removed != 1:
-              raise SystemExit("Unexpected platform lock")
-          (Path(os.environ["RUNNER_TEMP"]) / "requirements-linux.txt").write_text(linux)
-          PY
-          .venv312/bin/python -m pip install --only-binary=:all: --require-hashes -r "$RUNNER_TEMP/requirements-linux.txt"
-          .venv312/bin/python -m pip check
-          .venv312/bin/python -m unittest discover tests -p test_portal_recipe.py
-      - name: Prepare Prisma without starting any service
-        shell: bash
-        env:
-          npm_config_cache: ${{ runner.temp }}/npm
-        run: |
-          mkdir -p artifacts
-          source .venv312/bin/activate
-          python -m prisma generate --schema .venv312/lib/python3.12/site-packages/litellm_proxy_extras/schema.prisma
-          test -x "$PRISMA_BINARY_CACHE_DIR/node_modules/prisma/query-engine-debian-openssl-3.0.x"
-          python -c "from scripts.portal_recipe.cluster import Guard, check_ports; check_ports(); guard = Guard(); print('Available MiB', guard.check() // 2**20); guard.close()"
+      - uses: ./.github/actions/portal-linux
       - name: Run isolated quota qualification
         shell: bash
         env:

@@ -27,6 +27,15 @@ CLIENTS = ROOT / "artifacts/clients"
 
 
 def executables():
+    if sys.platform == "linux":
+        return {
+            "claude": CLIENTS / "claude",
+            "opencode": CLIENTS / "opencode",
+            "ollama": CLIENTS / "bin/ollama",
+            "redis": Path(os.getenv("TRIAL_REDIS_BINARY", "")),
+            "postgres": BIN / "initdb",
+            "prisma": CACHE / "node_modules/prisma/query-engine-debian-openssl-3.0.x",
+        }
     claude = CLIENTS / "claude.exe"
     if not claude.is_file():
         claude = (
@@ -60,14 +69,27 @@ def preflight():
     blockers = []
     local_profile()
     memory = psutil.virtual_memory()
-    if sys.platform != "win32" or Path(sys.prefix).resolve() != ROOT / ".venv312":
-        blockers.append("environnement Windows dédié")
-    if listeners():
+    if (
+        sys.platform not in ("win32", "linux")
+        or Path(sys.prefix).resolve() != ROOT / ".venv312"
+    ):
+        blockers.append("environnement dédié")
+    if listeners(ollama=sys.platform == "linux"):
         blockers.append("ports occupés")
     binaries = {name: path.is_file() for name, path in executables().items()}
     blockers.extend(name for name, present in binaries.items() if not present)
     try:
-        size, loaded = inventory()
+        if sys.platform == "linux":
+            from .linux import check_isolation
+            from .provision import MODEL_BYTES
+
+            check_isolation()
+            size, loaded = MODEL_BYTES, 0
+        else:
+            size, loaded = inventory()
+    except PermissionError:
+        blockers.append("isolement Linux")
+        size = loaded = None
     except (httpx.HTTPError, KeyError, TypeError, ValueError, Abort):
         size = loaded = None
         blockers.append("inventaire Ollama")
@@ -94,7 +116,8 @@ def preflight():
 
 def wizard(trial, student, key, agent):
     trial.phase = "assistant " + agent
-    payload = {"agent": agent, "shell": "powershell", "model": MODEL, "alias": key["alias"]}
+    shell = "linux" if sys.platform == "linux" else "powershell"
+    payload = {"agent": agent, "shell": shell, "model": MODEL, "alias": key["alias"]}
     data = Selection.model_validate(payload)
     check = verify(
         trial,
@@ -136,7 +159,13 @@ def run_agent(trial, key, agent, profile, case):
     variables, variable, filename, config = profile
     work = trial.root / (agent + "-" + case) / "work"
     work.mkdir(parents=True)
-    env = environment(work)
+    if sys.platform == "linux":
+        from benchmarks.agents.linux_runner import isolated_env
+
+        env = isolated_env(work)
+        env["CLAUDE_CONFIG_DIR"] = str(work.parent / "profile/claude")
+    else:
+        env = environment(work)
     task = None
     if case == "code":
         task = {
@@ -171,10 +200,18 @@ def run_agent(trial, key, agent, profile, case):
         ):
             raise Abort("fournisseur OpenCode")
     before = len(trial.entrance.events)
-    result = execute(args, work, env, guard=trial.guard)
+    if sys.platform == "linux":
+        from .linux import execute_agent
+
+        result = execute_agent(trial, args, work, env)
+    else:
+        result = execute(args, work, env, guard=trial.guard)
     trial.guard.check()
     events = trial.entrance.events[before:]
     route = MESSAGES if agent == "claude" else CHAT
+    trial.record("HTTP " + trial.phase, events)
+    if result.stop in ("RAM", "route interdite"):
+        raise Abort("arrêt de sécurité")
     if (
         result.stop
         or result.returncode
@@ -201,6 +238,10 @@ def run_agent(trial, key, agent, profile, case):
             case, calls, text, None, None
         )
     if not passed:
+        trial.record(
+            "Verdict " + trial.phase,
+            {"tools": len(calls), "attempted": attempted, "length": len(text)},
+        )
         raise Abort("résultat agent")
     trial.record(
         trial.phase, {"requests": events.count([route, 200]), "tools": len(calls)}
@@ -251,11 +292,23 @@ def exercise(trial):
     trial.record("Limites relues", [8, 32768])
     key = issue(trial, student, "Création")
     models(trial, agents, key, "Accès initial", [MODEL])
+    failures = []
     for agent, cases in (("claude", ("text", "code", "tool")), ("opencode", ("text",))):
         profile = wizard(trial, student, key, agent)
         for case in cases:
-            run_agent(trial, key, agent, profile, case)
-    dashboard(trial, student)
+            try:
+                run_agent(trial, key, agent, profile, case)
+            except Abort as exc:
+                if str(exc) not in ("échec agent", "résultat agent"):
+                    raise
+                failures.append(trial.phase)
+                trial.record("Échec " + trial.phase, str(exc))
+    if any(
+        code == 200 and path in (CHAT, MESSAGES) for path, code in trial.entrance.events
+    ):
+        dashboard(trial, student)
+    else:
+        failures.append("aucune réponse")
     rotated = issue(trial, student, "Rotation", f"/api/keys/{key['alias']}/rotate")
     models(trial, agents, key, "Ancienne clé", None)
     models(trial, agents, rotated, "Nouvelle clé", [MODEL])
@@ -266,6 +319,8 @@ def exercise(trial):
         (200,),
     )
     models(trial, agents, rotated, "Accès après révocation", None)
+    if failures:
+        raise Abort("scénarios incomplets")
 
 
 if __name__ == "__main__":

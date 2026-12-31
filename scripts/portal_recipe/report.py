@@ -14,7 +14,9 @@ def publish(result, secrets):
     result["run_id"] = int(os.environ["GITHUB_RUN_ID"])
     trace = json.dumps(result, indent=2, ensure_ascii=False)
     lines = [
-        "# Qualification des quotas LiteLLM",
+        "# Recette E2E CPU du portail"
+        if result.get("mode") == "e2e"
+        else "# Qualification des quotas LiteLLM",
         "",
         f"Révision `{result['revision']}` · Exécution {result['run_id']}",
         "",
@@ -29,12 +31,20 @@ def publish(result, secrets):
         if isinstance(value, list) and value and isinstance(value[0], dict):
             continue
         lines.append(f"| {label} | {value} |")
-    lines.extend(
-        [
-            "",
-            "Les paires indiquent le code HTTP et le nombre d’appels au fournisseur pour les requêtes des agents. Les lignes de jetons indiquent les entrées et les sorties.",
-        ]
-    )
+    if result.get("mode") == "e2e":
+        lines.extend(
+            [
+                "",
+                "Mesures du runner CPU Ubuntu. Les durées incluent le démarrage des clients.",
+            ]
+        )
+    else:
+        lines.extend(
+            [
+                "",
+                "Les paires indiquent le code HTTP et le nombre d’appels au fournisseur pour les requêtes des agents. Les lignes de jetons indiquent les entrées et les sorties.",
+            ]
+        )
     limits = [
         event
         for event in result.get("events", [])
@@ -53,7 +63,12 @@ def publish(result, secrets):
         for event in limits:
             lines.append(f"| {event[1]} | {event[3]} | {event[4] or 'indisponible'} |")
     for name in ("alpha", "beta"):
-        rows = [value for label, value in result["steps"] if label == "Portail " + name]
+        rows = [
+            value
+            for label, value in result["steps"]
+            if label == "Portail " + name
+            or (name == "alpha" and label == "Agrégats concordants")
+        ]
         if rows and rows[-1]:
             lines.extend(
                 [

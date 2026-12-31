@@ -1,0 +1,128 @@
+"""Exécution CPU dans un espace réseau sans interface externe."""
+
+import os
+import subprocess
+import time
+from pathlib import Path
+from types import SimpleNamespace
+
+import httpx
+import psutil
+
+from .cluster import ROOT, Abort
+from .provision import MANIFEST, MODEL_BYTES, OLLAMA_VERSION, PACKAGES
+
+CLIENTS = ROOT / "artifacts/clients"
+
+
+def check_isolation():
+    from benchmarks.agents.linux_runner import check_isolation as private_network
+
+    private_network()
+    if (
+        os.getenv("RUNNER_ENVIRONMENT") != "github-hosted"
+        or os.getenv("GITHUB_REF") != "refs/heads/feat/portal-litellm-integration"
+        or os.getenv("HOST_NETWORK_ID") == os.readlink("/proc/self/ns/net")
+        or not os.getenv("HOST_NETWORK_ID")
+        or any(
+            os.getenv(name)
+            for name in ("GITHUB_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
+        )
+        or "CapEff:\t0000000000000000"
+        not in Path("/proc/self/status").read_text().splitlines()
+    ):
+        raise Abort("isolement Linux")
+    if not psutil.net_if_stats()["lo"].isup:
+        raise Abort("boucle locale")
+
+
+class Engine:
+    def __init__(self, trial):
+        self.trial = trial
+        self.process = None
+
+    def start(self):
+        check_isolation()
+        self.trial.guard.check()
+        home = self.trial.root / "ollama"
+        home.mkdir()
+        env = {
+            "PATH": "/usr/bin:/bin",
+            "HOME": str(home),
+            "TMPDIR": str(home),
+            "OLLAMA_HOST": "127.0.0.1:11434",
+            "OLLAMA_MODELS": str(CLIENTS / "models"),
+            "OLLAMA_NO_CLOUD": "1",
+            "OLLAMA_NUM_PARALLEL": "1",
+            "OLLAMA_MAX_LOADED_MODELS": "1",
+            "OLLAMA_CONTEXT_LENGTH": "4096",
+            "OLLAMA_KEEP_ALIVE": "5m",
+            "CUDA_VISIBLE_DEVICES": "-1",
+            "ROCR_VISIBLE_DEVICES": "-1",
+            "OMP_NUM_THREADS": "4",
+        }
+        self.process = subprocess.Popen(
+            [str(CLIENTS / "bin/ollama"), "serve"],
+            cwd=home,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        with httpx.Client(
+            base_url="http://127.0.0.1:11434", trust_env=False, timeout=1
+        ) as client:
+            for _ in range(120):
+                self.trial.guard.check()
+                if self.process.poll() is not None:
+                    raise Abort("arrêt Ollama")
+                try:
+                    items = client.get("/api/tags").raise_for_status().json()["models"]
+                    break
+                except httpx.TransportError:
+                    time.sleep(0.25)
+            else:
+                raise Abort("démarrage Ollama")
+            if (
+                len(items) != 1
+                or items[0]["name"] != "qwen3:1.7b"
+                or items[0]["digest"] != MANIFEST
+                or items[0]["size"] != MODEL_BYTES
+                or client.get("/api/ps").raise_for_status().json()["models"]
+            ):
+                raise Abort("inventaire Ollama")
+        self.trial.record("Moteur CPU", OLLAMA_VERSION)
+        self.trial.record("Manifeste", MANIFEST)
+        for name, spec in PACKAGES.items():
+            self.trial.record("Version " + name, spec[1])
+        self.trial.record("Modèle vérifié", "qwen3:1.7b")
+        self.trial.record("Réseau isolé", "lo")
+
+    def stop(self):
+        if self.process is None or self.process.poll() is not None:
+            return
+        self.process.terminate()
+        try:
+            self.process.wait(timeout=12)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+            self.process.wait(timeout=5)
+            raise Abort("arrêt Ollama")
+        self.trial.record("Arrêt Ollama", 1)
+
+
+def execute_agent(trial, args, work, env):
+    from benchmarks.agents.linux_runner import execute
+
+    class CPU:
+        def sample(self):
+            if trial.guard.low.is_set():
+                return "RAM"
+            return None
+
+    check_isolation()
+    started = time.monotonic()
+    code, output, stop = execute(args, work, env, CPU(), 4103)
+    trial.record("Durée " + trial.phase, round(time.monotonic() - started, 2))
+    trial.record("Sortie " + trial.phase, [code, len(output)])
+    return SimpleNamespace(returncode=code, stdout=output, stderr=b"", stop=stop)
