@@ -175,7 +175,10 @@ def run_agent(trial, key, agent, profile, case):
         env = environment(work)
     task = None
     if agent == "opencode" and case == "text":
-        task = {"prompt": "Reply with exactly OK. No explanation, punctuation or markup.", "tools": []}
+        task = {
+            "prompt": "Reply with exactly OK. No explanation, punctuation or markup.",
+            "tools": [],
+        }
     if case == "code":
         task = {
             "prompt": "Return only Python code. Define double(x) returning x * 2.",
@@ -205,7 +208,9 @@ def run_agent(trial, key, agent, profile, case):
         base = json.loads(config)
         # Le libellé de la fiche du modèle est fourni par l'assistant du portail.
         generated["providers"]["lab"]["models"][MODEL]["name"] = MODEL
-        generated["agents"]["lab"]["system"] = "Answer the user directly in plain text. No tools or commentary."
+        generated["agents"]["lab"]["system"] = (
+            "Answer the user directly in plain text. No tools or commentary."
+        )
         generated["agents"]["lab"]["temperature"] = 0
         if (
             generated["providers"] != base["providers"]
@@ -215,12 +220,14 @@ def run_agent(trial, key, agent, profile, case):
         (work / filename).write_text(json.dumps(generated), encoding="utf-8")
     before = len(trial.entrance.events)
     rejected = len(trial.entrance.rejections)
+    trial.entrance.single_word = agent == "opencode" and case == "text"
     if sys.platform == "linux":
         from .linux import execute_agent
 
         result = execute_agent(trial, args, work, env)
     else:
         result = execute(args, work, env, guard=trial.guard)
+    trial.entrance.single_word = False
     trial.guard.check()
     if any(
         secret.encode() in result.stdout + result.stderr
@@ -267,6 +274,9 @@ def run_agent(trial, key, agent, profile, case):
                 "ends_ok": text.endswith("OK"),
                 "thinking": "<think>" in text,
                 "lines": len(text.splitlines()),
+                "separator": text[2:3]
+                if text[2:3] in (" ", ".", "<", "!", ",", "\n", ":")
+                else "autre",
             },
         )
         raise Abort("résultat agent")

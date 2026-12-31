@@ -170,6 +170,7 @@ class AgentEntrance:
         self.blocked = blocked
         self.events = [] if guard else None
         self.rejections = [] if guard else None
+        self.single_word = False
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
@@ -233,6 +234,12 @@ class AgentEntrance:
                     options["json"]["temperature"] = 0
                     if path == CHAT and options["json"].get("stream"):
                         options["json"]["stream_options"] = {"include_usage": True}
+                        if self.single_word:
+                            # Borne de génération du scénario monosyllabique, avant appel au moteur.
+                            options["json"]["stop"] = [" ", "\n", ".", "<|"]
+                            options["json"]["max_tokens"] = min(
+                                8, options["json"]["max_tokens"]
+                            )
             except (ValueError, KeyError, TypeError, AttributeError) as exc:
                 if self.rejections is not None:
                     import json
