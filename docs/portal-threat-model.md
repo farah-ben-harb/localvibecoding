@@ -39,3 +39,15 @@ L’[ADR 0010](adr/0010-portal-litellm-integration.md) décrit les frontières. 
 | Éviction ou saturation | Limite mémoire et politique `noeviction` | Tester l’épuisement de la capacité et les refus d’écriture |
 
 La [recette Ubuntu](portal-redis-validation.md) et l’[ADR 0013](adr/0013-portal-redis-coordination.md) décrivent les preuves et la récupération.
+
+## Phase 11 quater — Agents et exploitation locale
+
+| Risque | Protection | Limite de validation |
+|---|---|---|
+| Perte de coordination | Vérification du marqueur et du processus Redis avant chaque génération, refus natif en complément | Panne entre requêtes testée sur Ubuntu |
+| Détournement du fournisseur | Origine fixe, modèle unique, contrôle des champs des requêtes, absence de repli configuré | Flux Ollama à qualifier |
+| Accès administratif par un agent | Contrôle du canal et refus de la clé maître sur les routes agents | Contrats hors ligne et recette Ubuntu |
+| Écriture via MCP | Configuration isolée, outil stdio `get_number` seul, contrôle des appels | Exécution du CLI en attente |
+| Fuite de données dans les profils | Répertoire privé temporaire, clé par environnement, sorties analysées en mémoire | Vérifier les traces des clients lors de la recette réelle |
+
+Les variables de proxy et l’observation des connexions ne remplacent pas un filtrage réseau sortant. L’ouverture partagée exige des règles de sortie explicites et une qualification sur la cible.

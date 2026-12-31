@@ -111,7 +111,13 @@
 
 - [x] Configurer la [coordination Redis avec TLS et AOF](adr/0013-portal-redis-coordination.md) pour les deux workers de recette.
 - [x] Vérifier la [persistance des quotas sur Ubuntu](portal-redis-validation.md) après arrêt brutal de Redis et redémarrage des workers.
-- [ ] Après accord distinct, qualifier Claude Code et OpenCode avec Qwen.
+
+## Phase 11 quater — Portail et agents locaux
+
+- [x] Partager le [contrôle d’admission Redis](adr/0014-portal-local-runtime.md) entre le profil d’exploitation local et la qualification Ubuntu.
+- [x] Vérifier les prérequis locaux et consigner le [diagnostic de suspension](portal-e2e-validation.md).
+- [ ] Reprendre avec une marge mémoire suffisante, le CLI Claude Code et un Redis TLS dédié. Vérifier les deux agents, Qwen3 1.7B, MCP et les statistiques.
+- [ ] Obtenir la validation de la recette complète avant la phase 12.
 
 ## Qualification des clients et transfert GPU
 

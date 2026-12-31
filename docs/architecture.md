@@ -188,3 +188,23 @@ flowchart LR
 ```
 
 Le [choix d’architecture](adr/0013-portal-redis-coordination.md) encadre la récupération des compteurs et les conditions de réouverture.
+
+## Phase 11 quater — Profil local du portail connecté
+
+Le [profil local](adr/0014-portal-local-runtime.md) partage le contrôle d’admission entre la recette Ubuntu et le worker d’exploitation. L’identité de l’étudiant reste la référence commune pour les quotas, les clés et les statistiques.
+
+```mermaid
+flowchart LR
+    S[Étudiant] --> P[Portail HTTPS 8766]
+    P --> D[(SQLite de recette)]
+    P --> A[Administration privée 4102]
+    C[Claude Code] --> E[Entrée agents 4103]
+    O[OpenCode] --> E
+    A --> W[Worker LiteLLM 4101]
+    E --> W
+    W --> R[(Redis TLS 46379)]
+    W --> B[(PostgreSQL 55433)]
+    W --> Q[Ollama local 11434]
+```
+
+Le [rapport de recette](portal-e2e-validation.md) précise les contrôles exécutés et les étapes encore suspendues.

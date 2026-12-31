@@ -90,3 +90,5 @@ Limiter Code à un dossier fictif, à un outil autorisé par scénario et au mod
 ## Benchmark Linux
 
 Réserver une pile distincte et un espace réseau limité à la boucle locale. Le [lanceur](../benchmarks/agents/README.md#linux--préparation-hors-ligne) exige un compte sans privilèges et un tube privé pour le provisionnement des clés. Les clients reçoivent uniquement un jeton de relais valable pour la tentative. Vérifier la révocation des clés de test après chaque interruption. L’échantillonnage réseau ne garantit pas la détection des connexions brèves. Restreindre les accès au niveau du système et conserver les résultats hors des dossiers historiques.
+
+La [phase 11 quater](../docs/portal-e2e-validation.md) impose une admission locale après contrôle de la RAM et une surveillance continue du seuil de 4 Gio. Le [profil d’exploitation](../docs/adr/0014-portal-local-runtime.md) exige Redis TLS et bloque les générations en cas de perte de coordination. Les secrets du worker et les profils temporaires des agents restent privés. Vérifier les binaires et le filtrage sortant avant l’exécution réelle.
