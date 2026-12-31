@@ -232,12 +232,16 @@ def run_agent(trial, key, agent, profile, case):
         (work / filename).write_text(json.dumps(generated), encoding="utf-8")
     before = len(trial.entrance.events)
     rejected = len(trial.entrance.rejections)
-    if sys.platform == "linux":
-        from .linux import execute_agent
+    trial.entrance.stop_at_period = agent == "opencode" and case == "text"
+    try:
+        if sys.platform == "linux":
+            from .linux import execute_agent
 
-        result = execute_agent(trial, args, work, env)
-    else:
-        result = execute(args, work, env, guard=trial.guard)
+            result = execute_agent(trial, args, work, env)
+        else:
+            result = execute(args, work, env, guard=trial.guard)
+    finally:
+        trial.entrance.stop_at_period = False
     trial.guard.check()
     if any(
         secret.encode() in result.stdout + result.stderr
