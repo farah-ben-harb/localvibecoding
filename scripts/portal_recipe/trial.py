@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 
 import httpx
+import yaml
 
 from portal.app import create_app
 from portal.keys import recover_after_restart
@@ -77,7 +78,10 @@ def private_directory(root):
 
 
 class Trial:
-    def __init__(self, root, guard, *, quotas=False, redis_mode=False):
+    def __init__(self, root, guard, *, quotas=False, redis_mode=False, local=False):
+        self.local = local
+        if local and (quotas or not redis_mode or sys.platform != "win32"):
+            raise Abort("profil local invalide")
         self.guard = guard
         self.initial_mib = guard.check() // 1024**2
         self.root = root
@@ -125,14 +129,13 @@ class Trial:
             from .coordination import Coordination
 
             self.coordination = Coordination(self)
-            self.channels.worker_ports = (4101, 4104)
-            import yaml
+            from scripts.portal_runtime import local_profile
 
-            from scripts.portal_runtime import PROFILE, check_profile
-
-            profile = check_profile(PROFILE)
-            profile["model_list"] = yaml.safe_load(CONFIG)["model_list"]
-            profile["litellm_settings"]["request_timeout"] = 15
+            profile = local_profile()
+            if not local:
+                self.channels.worker_ports = (4101, 4104)
+                profile["model_list"] = yaml.safe_load(CONFIG)["model_list"]
+                profile["litellm_settings"]["request_timeout"] = 15
             config = yaml.safe_dump(profile)
         self.config.write_text(config, encoding="utf-8")
 
@@ -157,7 +160,7 @@ class Trial:
             TRIAL_CHANNEL=self.proof,
             TRIAL_STOP=str(self.stop_file),
             TRIAL_PROVIDER=self.provider,
-            TRIAL_QUOTAS="1" if self.channels.fixture else "0",
+            TRIAL_QUOTAS="1" if self.channels.fixture or self.local else "0",
             GRACEFUL_SHUTDOWN_TIMEOUT="8",
         )
         if self.coordination:
@@ -232,29 +235,42 @@ class Trial:
         self.phase = "canaux"
         self.guard.check()
         self.public, self.tls = certificate(self.root)
-        self.serve(self.channels.provider, 11436)
+        if not self.local:
+            self.serve(self.channels.provider, 11436)
         if self.coordination:
             self.phase = "coordination Redis"
             self.coordination.start()
         self.phase = "démarrage LiteLLM"
         self.start_proxy()
         self.serve(self.channels.admin, 4102, self.tls)
-        self.serve(self.channels.agents, 4103)
+        if self.local:
+            from scripts.portal_runtime import AgentEntrance
+
+            self.entrance = AgentEntrance(
+                self.proof, guard=self.guard, blocked=tuple(self.channels.secrets)
+            )
+            self.serve(self.entrance, 4103)
+        else:
+            self.serve(self.channels.agents, 4103)
         self.store.initialize("litellm")
         with self.store.transaction() as db:
             for login, password in self.passwords.items():
                 self.guard.check()
                 role = "admin" if login == "admin" else "student"
                 models = {"admin": (), "alpha": MODELS, "beta": MODELS[:1]}[login]
+                if self.local:
+                    models = models[:1]
                 self.users[login] = add_user(db, login, login, role, password, models)
         self.start_portal()
         self.check_listeners()
 
     def check_listeners(self):
         observed = listeners()
-        expected = {55433, 4101, 4102, 4103, 8766, 11436}
+        expected = {55433, 4101, 4102, 4103, 8766}
+        if not self.local:
+            expected.add(11436)
         if self.coordination:
-            expected.update({4104, 46379})
+            expected.update({*self.channels.worker_ports, 46379})
             owners = {port: pid for _, port, pid in observed}
             if any(
                 owners.get(port) != process.pid
@@ -348,7 +364,13 @@ class Trial:
                 )
             for reason in self.channels.fixture.rejections:
                 self.record("Refus fournisseur", reason)
-        self.record("Appels au fournisseur", self.channels.provider_requests)
+        if self.local:
+            self.record(
+                "Routes agents",
+                self.entrance.events if hasattr(self, "entrance") else [],
+            )
+        else:
+            self.record("Appels au fournisseur", self.channels.provider_requests)
         self.record("Ports encore ouverts", len(listeners()))
         self.record("Requêtes refusées du fournisseur", self.channels.provider_denied)
         if errors or listeners() or self.channels.provider_denied:
@@ -367,7 +389,11 @@ class Trial:
 
     def report(self, status):
         result = {
-            "mode": "quotas" if self.channels.fixture else "administration",
+            "mode": "e2e"
+            if self.local
+            else "quotas"
+            if self.channels.fixture
+            else "administration",
             "status": status,
             "phase": self.phase,
             "initial_mib": self.initial_mib,
@@ -404,11 +430,17 @@ def main():
         signal.signal(signal.SIGTERM, signal.default_int_handler)
     elif sys.platform != "win32":
         raise Abort("plateforme non prise en charge")
-    if sys.argv[1:] not in ([], ["--quotas"], ["--quotas", "--redis"]):
+    if sys.argv[1:] not in ([], ["--quotas"], ["--quotas", "--redis"], ["--e2e"]):
         raise Abort("option non reconnue")
     quotas = "--quotas" in sys.argv[1:]
-    redis_mode = "--redis" in sys.argv[1:]
-    if redis_mode and sys.platform != "linux":
+    local = sys.argv[1:] == ["--e2e"]
+    if local:
+        from .e2e import preflight
+
+        if preflight()["blockers"]:
+            raise Abort("prérequis locaux incomplets")
+    redis_mode = "--redis" in sys.argv[1:] or local
+    if redis_mode and not local and sys.platform != "linux":
         raise Abort("Redis réservé au runner Linux")
     if sys.platform == "linux" and not quotas:
         raise Abort("qualification explicite requise")
@@ -422,11 +454,15 @@ def main():
         ) as folder:
             root = Path(folder)
             private_directory(root)
-            trial = Trial(root, guard, quotas=quotas, redis_mode=redis_mode)
+            trial = Trial(
+                root, guard, quotas=quotas, redis_mode=redis_mode, local=local
+            )
             status = "échec"
             try:
                 trial.start()
-                if quotas:
+                if local:
+                    from .e2e import exercise
+                elif quotas:
                     from .quotas import exercise
                 else:
                     from .checks import exercise

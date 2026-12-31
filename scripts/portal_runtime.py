@@ -102,7 +102,9 @@ def permitted(scope, proof, *, quotas=False):
     return len(headers) == 1 and hmac.compare_digest(headers[0], proof)
 
 
-def protected_worker(app, proof, *, quotas, coordination=None, marker=None):
+def protected_worker(
+    app, proof, *, quotas, coordination=None, marker=None, master=None
+):
     if coordination is not None and (not marker or not probe(coordination, marker)):
         raise RuntimeError("Coordination indisponible au démarrage")
 
@@ -110,9 +112,19 @@ def protected_worker(app, proof, *, quotas, coordination=None, marker=None):
         if not permitted(scope, proof, quotas=quotas):
             return await Response(status_code=403)(scope, receive, send)
         if scope["type"] == "http":
+            route = (scope["method"], scope["path"])
+            if (
+                master
+                and route in INFERENCE | {("GET", "/v1/models")}
+                and any(
+                    k == b"authorization" and hmac.compare_digest(v, master)
+                    for k, v in scope["headers"]
+                )
+            ):
+                return await Response(status_code=403)(scope, receive, send)
             if (
                 coordination is not None
-                and (scope["method"], scope["path"]) in INFERENCE
+                and route in INFERENCE
                 and not await asyncio.to_thread(probe, coordination, marker)
             ):
                 return await Response(status_code=503)(scope, receive, send)
@@ -141,6 +153,7 @@ def coordinated_worker(app, proof):
             quotas=True,
             coordination=client,
             marker=os.environ.pop("PORTAL_REDIS_MARKER"),
+            master=("Bearer " + os.environ["LITELLM_MASTER_KEY"]).encode(),
         )
     except (RuntimeError, KeyError):
         client.close()
@@ -155,7 +168,7 @@ class AgentEntrance:
         self.proof = proof
         self.guard = guard
         self.blocked = blocked
-        self.events = []
+        self.events = [] if guard else None
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
@@ -216,7 +229,8 @@ class AgentEntrance:
                 ) as client,
                 client.stream(request.method, path, **options) as response,
             ):
-                self.events.append([path, response.status_code])
+                if self.events is not None:
+                    self.events.append([path, response.status_code])
                 if response.status_code != 200:
                     return await Response(status_code=response.status_code)(
                         scope, receive, send
@@ -236,6 +250,8 @@ class AgentEntrance:
                 )
                 started = True
                 async for chunk in response.aiter_bytes():
+                    if self.guard and self.guard.low.is_set():
+                        break
                     await send(
                         {
                             "type": "http.response.body",
@@ -251,28 +267,7 @@ class AgentEntrance:
                 await send({"type": "http.response.body", "body": b""})
 
 
-def run():
-    import uvicorn
-
-    proof = os.environ.pop("PORTAL_CHANNEL")
-    if len(proof) < 32 or sys.argv[1:] not in (["worker"], ["agents"]):
-        raise ValueError("Profil explicite requis")
-    if sys.argv[1] == "agents":
-        entrance = AgentEntrance(
-            proof, blocked=(proof, os.environ.pop("LITELLM_MASTER_KEY"))
-        )
-        uvicorn.run(
-            entrance,
-            host=HOST,
-            port=4103,
-            interface="asgi3",
-            lifespan="off",
-            access_log=False,
-            proxy_headers=False,
-            ws="none",
-        )
-        return
-    os.environ["CONFIG_FILE_PATH"] = str(PROFILE)
+def local_profile():
     config = check_profile(PROFILE)
     if config["model_list"] != [
         {
@@ -287,6 +282,36 @@ def run():
         }
     ]:
         raise ValueError("Fournisseur interdit")
+    if set(config) != {"model_list", "general_settings", "litellm_settings"} or any(
+        "fallback" in name for name in config["litellm_settings"]
+    ):
+        raise ValueError("Routage interdit")
+    return config
+
+
+def run():
+    import uvicorn
+
+    proof = os.environ.pop("PORTAL_CHANNEL")
+    if len(proof) < 32 or sys.argv[1:] not in (["worker"], ["agents"]):
+        raise ValueError("Profil explicite requis")
+    if sys.argv[1] == "agents":
+        if "LITELLM_MASTER_KEY" in os.environ:
+            raise ValueError("Clé maître interdite dans le canal agents")
+        entrance = AgentEntrance(proof, blocked=(proof,))
+        uvicorn.run(
+            entrance,
+            host=HOST,
+            port=4103,
+            interface="asgi3",
+            lifespan="off",
+            access_log=False,
+            proxy_headers=False,
+            ws="none",
+        )
+        return
+    os.environ["CONFIG_FILE_PATH"] = str(PROFILE)
+    local_profile()
     db = urlsplit(os.environ["DATABASE_URL"])
     if (
         db.scheme != "postgresql"
@@ -295,7 +320,7 @@ def run():
         or db.hostname != HOST
         or db.port != 55433
         or db.path != "/portal_trial"
-        or db.query
+        or db.query not in ("", "connection_limit=3")
         or db.fragment
     ):
         raise ValueError("Cluster dédié requis")

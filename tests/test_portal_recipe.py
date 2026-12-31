@@ -17,6 +17,7 @@ from starlette.testclient import TestClient
 from scripts.portal_recipe.channels import Channels
 from scripts.portal_recipe.cluster import MINIMUM, Abort, Guard
 from scripts.portal_recipe.coordination import configuration
+from scripts.portal_recipe.e2e import correct_code, preflight
 from scripts.portal_recipe.fixture import CHAT, MESSAGES, RESPONSES, Fixture, prompt
 from scripts.portal_recipe.quotas import call, totals_match
 from scripts.portal_recipe.report import publish
@@ -302,6 +303,30 @@ class RecipeBoundaryTests(unittest.TestCase):
 
             with connection("unused", marker) as client:
                 self.assertFalse(probe(client, marker))
+
+    def test_local_preflight_blocks_insufficient_headroom(self):
+        memory = SimpleNamespace(available=MINIMUM + 1024**3, total=24 * 1024**3)
+        with (
+            patch(
+                "scripts.portal_recipe.e2e.psutil.virtual_memory", return_value=memory
+            ),
+            patch("scripts.portal_recipe.e2e.inventory", return_value=(1359293444, 0)),
+            patch("scripts.portal_recipe.e2e.listeners", return_value=[]),
+            patch(
+                "scripts.portal_recipe.e2e.executables",
+                return_value={"redis": Path("missing")},
+            ),
+        ):
+            report = preflight()
+        self.assertIn("mémoire", report["blockers"])
+        self.assertIn("redis", report["blockers"])
+        self.assertEqual(report["floor_mib"], 4096)
+        self.assertEqual(report["required_mib"], 7441)
+
+    def test_code_is_checked_without_running_it(self):
+        self.assertTrue(correct_code("def double(x):\n    return x * 2"))
+        self.assertFalse(correct_code("def double(x): return x + 2"))
+        self.assertFalse(correct_code("print(1)\ndef double(x): return x * 2"))
 
     def test_memory_threshold_latches(self):
         with patch("scripts.portal_recipe.cluster.psutil.virtual_memory") as memory:

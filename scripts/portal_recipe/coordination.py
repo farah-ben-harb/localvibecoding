@@ -18,7 +18,7 @@ from cryptography.x509.oid import NameOID
 
 from scripts.portal_runtime import HOST, MARKER, PORT, READY, USER, connection, probe
 
-from .cluster import Abort
+from .cluster import ROOT, Abort
 
 
 def tls_files(directory):
@@ -104,7 +104,9 @@ class Coordination:
         tls_files(self.root)
         digest = hashlib.sha256(self.password.encode()).hexdigest()
         self.config = self.root / "redis.conf"
-        self.config.write_text(configuration(self.root, digest), encoding="ascii")
+        self.config.write_text(
+            configuration(self.root.as_posix(), digest), encoding="ascii"
+        )
 
     def options(self):
         return {
@@ -118,12 +120,15 @@ class Coordination:
         self.trial.guard.check()
         if self.server is not None:
             raise Abort("Redis déjà lancé")
-        env = dict(
-            self.trial.cluster.env, LD_LIBRARY_PATH=os.environ["TRIAL_REDIS_LIBS"]
-        )
+        env = self.trial.cluster.env.copy()
+        if self.trial.local:
+            binary = ROOT / "artifacts/clients/redis-server.exe"
+        else:
+            binary = os.environ["TRIAL_REDIS_BINARY"]
+            env["LD_LIBRARY_PATH"] = os.environ["TRIAL_REDIS_LIBS"]
         with self.log.open("ab") as output:
             self.server = subprocess.Popen(
-                [os.environ["TRIAL_REDIS_BINARY"], str(self.config)],
+                [str(binary), str(self.config)],
                 cwd=self.root,
                 env=env,
                 stdin=subprocess.DEVNULL,

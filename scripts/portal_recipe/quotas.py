@@ -10,6 +10,7 @@ from portal.store import MODELS
 
 from .checks import issue, login, models, operation, transport, verify
 from .cluster import Abort
+from .e2e import wizard
 from .fixture import BACKENDS, CHAT, MESSAGES, USAGE, prompt
 
 
@@ -244,6 +245,8 @@ def exercise(trial):
     agents = transport(trial)
     clients, keys = setup(trial)
     a, b = keys["alpha"], keys["beta"]
+    for agent in ("claude", "opencode"):
+        wizard(trial, clients["alpha"], a, agent)
     trial.phase = "modèles"
     call(trial, agents, b, "Modèle interdit B", CHAT, MODELS[1], (401, 403))
     call(trial, agents, b, "Modèle interdit B Claude", MESSAGES, MODELS[1], (401, 403))
