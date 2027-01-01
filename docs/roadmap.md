@@ -132,6 +132,11 @@
 - [x] Tester le [flux OIDC et la révocation](portal-oidc.md) avec un fournisseur de test. [Issue #32](https://github.com/farah-ben-harb/localvibecoding/issues/32).
 - [ ] Confirmer les paramètres d’identité institutionnels et les habilitations.
 
+
+## Phase 14 — Supervision du portail
+
+- [x] Tableau Grafana, collecte locale et règles Prometheus. [Supervision du portail](portal-observability.md) · [Issue #33](https://github.com/farah-ben-harb/localvibecoding/issues/33).
+
 ## Qualification des clients et transfert GPU
 
 [Issue #25](https://github.com/farah-ben-harb/localvibecoding/issues/25) · [Décision sur les clients](adr/0011-desktop-profiles.md)

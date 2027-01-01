@@ -1,0 +1,30 @@
+rule_files: [alerts.yml]
+evaluation_interval: 30s
+tests:
+  - interval: 30s
+    input_series:
+      - series: 'portal_redis_ok{check="coordination"}'
+        values: '0+0x12'
+      - series: 'portal_service_up{service="nginx"}'
+        values: '0+0x12'
+      - series: portal_memory_available_bytes
+        values: '3000000000+0x12'
+    alert_rule_test:
+      - alertname: PortalServiceDown
+        eval_time: 30s
+        exp_alerts: []
+      - alertname: PortalServiceDown
+        eval_time: 2m
+        exp_alerts:
+          - exp_labels: {service: nginx}
+            exp_annotations: {summary: Service privé indisponible}
+      - alertname: PortalCoordinationLost
+        eval_time: 1m
+        exp_alerts:
+          - exp_labels: {check: coordination}
+            exp_annotations: {summary: Vérifier Redis et suspendre les admissions}
+      - alertname: PortalLowMemory
+        eval_time: 1m
+        exp_alerts:
+          - exp_labels: {}
+            exp_annotations: {summary: RAM disponible sous 4 Gio}

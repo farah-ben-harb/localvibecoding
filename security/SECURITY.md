@@ -98,3 +98,5 @@ La [qualification CPU](../docs/portal-e2e-ubuntu.md) utilise des binaires vérif
 Le [profil HTTPS](../docs/portal-https.md) limite les flux publics à deux noms DNS sur TCP 443. La clé maître reste dans le canal privé. Les contrôles TLS, RBAC, CSRF, quotas et disponibilité Redis restent obligatoires derrière le proxy.
 
 Le [profil OIDC](../docs/portal-oidc.md) impose une association préalable du sujet et un rôle local. Préserver la distinction entre la session du portail et le cookie d’autorisation éphémère. Vérifier la révocation des clés lors du départ d’un étudiant.
+
+Limiter l’accès aux métriques et aux événements agrégés au réseau de gestion. [Supervision du portail](../docs/portal-observability.md).

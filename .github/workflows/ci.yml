@@ -116,6 +116,8 @@ jobs:
           "$RUNNER_TEMP/actionlint" .github/workflows/*.yml
           "$RUNNER_TEMP/promtool" check config monitoring/prometheus/prometheus.yml
           "$RUNNER_TEMP/promtool" test rules monitoring/prometheus/alerts.test.yml
+          "$RUNNER_TEMP/promtool" check config monitoring/portal/prometheus.yml
+          "$RUNNER_TEMP/promtool" test rules monitoring/portal/alerts.test.yml
       - name: Scan tracked files and branch history
         run: |
           mkdir -p "$RUNNER_TEMP/snapshot"

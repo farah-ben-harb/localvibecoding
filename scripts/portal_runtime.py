@@ -373,16 +373,28 @@ def run():
         if "LITELLM_MASTER_KEY" in os.environ:
             raise ValueError("Clé maître interdite dans le canal agents")
         entrance = AgentEntrance(proof, blocked=(proof,))
-        uvicorn.run(
-            entrance,
-            host=HOST,
-            port=4103,
-            interface="asgi3",
-            lifespan="off",
-            access_log=False,
-            proxy_headers=False,
-            ws="none",
-        )
+        from contextlib import nullcontext
+
+        metrics_server = nullcontext()
+        if os.getenv("PORTAL_METRICS") == "1":
+            from monitoring.portal_metrics import Instrumented, Metrics, exporter
+
+            metrics = Metrics()
+            if os.getenv("PORTAL_METRICS_LOG") == "1":
+                metrics.log = sys.__stdout__
+            entrance = Instrumented(entrance, metrics)
+            metrics_server = exporter(metrics, 9110)
+        with metrics_server:
+            uvicorn.run(
+                entrance,
+                host=HOST,
+                port=4103,
+                interface="asgi3",
+                lifespan="off",
+                access_log=False,
+                proxy_headers=False,
+                ws="none",
+            )
         return
     os.environ["CONFIG_FILE_PATH"] = str(PROFILE)
     local_profile()

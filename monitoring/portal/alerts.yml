@@ -1,0 +1,33 @@
+groups:
+  - name: portal
+    rules:
+      - alert: PortalServiceDown
+        expr: portal_service_up == 0 or up{job=~"portal-health|portal-agents"} == 0
+        for: 1m
+        annotations:
+          summary: Service privé indisponible
+      - alert: PortalCoordinationLost
+        expr: portal_redis_ok == 0
+        for: 30s
+        annotations:
+          summary: Vérifier Redis et suspendre les admissions
+      - alert: PortalLowMemory
+        expr: portal_memory_available_bytes < 4294967296
+        for: 30s
+        annotations:
+          summary: RAM disponible sous 4 Gio
+      - alert: PortalGpuSaturation
+        expr: portal_vram_bytes{state="used"} / ignoring(state) portal_vram_bytes{state="total"} > 0.9
+        for: 2m
+        annotations:
+          summary: Occupation VRAM supérieure à 90 %
+      - alert: PortalQuotaPressure
+        expr: sum(increase(portal_requests_total{status="429"}[5m])) >= 5
+        for: 1m
+        annotations:
+          summary: Au moins cinq refus de débit en cinq minutes
+      - alert: PortalBusy
+        expr: portal_cpu_percent > 90 or vllm:num_requests_waiting > 10
+        for: 2m
+        annotations:
+          summary: Saturation CPU ou file de requêtes
