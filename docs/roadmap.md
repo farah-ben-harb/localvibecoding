@@ -127,6 +127,11 @@
 - [x] Préparer deux origines HTTPS sur Nginx et un filtrage explicite.
 - [ ] Valider les paramètres institutionnels et les règles de pare-feu avec le service informatique.
 
+## Phase 13 — IAM
+
+- [x] Tester le [flux OIDC et la révocation](portal-oidc.md) avec un fournisseur de test. [Issue #32](https://github.com/farah-ben-harb/localvibecoding/issues/32).
+- [ ] Confirmer les paramètres d’identité institutionnels et les habilitations.
+
 ## Qualification des clients et transfert GPU
 
 [Issue #25](https://github.com/farah-ben-harb/localvibecoding/issues/25) · [Décision sur les clients](adr/0011-desktop-profiles.md)
