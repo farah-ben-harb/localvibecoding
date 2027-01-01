@@ -1,7 +1,7 @@
 # LocalVibeCoding AI
 
 [![Lab CI](https://github.com/farah-ben-harb/localvibecoding/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/farah-ben-harb/localvibecoding/actions/workflows/ci.yml)
-[Release v1.0.0](https://github.com/farah-ben-harb/localvibecoding/releases/tag/v1.0.0)
+[Published release v1.0.0](https://github.com/farah-ben-harb/localvibecoding/releases/tag/v1.0.0)
 
 **Run two coding agents on the same local model and see which tasks each one solves.**
 
@@ -12,6 +12,8 @@ LocalVibeCoding AI runs OpenCode and Claude Code on your own hardware. Both agen
 [Quick start](#quick-start) · [Architecture](#architecture) · [Benchmark results](#benchmark-results) · [Documentation](#documentation)
 
 ## ESIGELEC deployment
+
+**Candidate v1.1.0-rc.1 · Review pending.** The seven integration PRs are merged. See the [preparation report](docs/esigelec-final-report.md), [candidate notes](docs/release-notes-v1.1.0-rc.1.md) and [changelog](CHANGELOG.md).
 
 The [deployment dossier](docs/esigelec-readiness.md) brings together the
 [Ubuntu installation guide](docs/ubuntu-deployment.md), [architecture and ports](docs/esigelec-architecture.md),

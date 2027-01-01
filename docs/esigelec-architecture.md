@@ -23,7 +23,8 @@ flowchart LR
   L -->|Droits et activité| G[(PostgreSQL)]
   L -->|Inférence locale| V[vLLM]
   V -->|Flux SSE| L
-  G -->|Agrégats via le canal privé| P
+  L -->|Agrégats via le canal privé| A
+  A -->|Consommation par identité| P
 ```
 
 Le navigateur reçoit le secret virtuel une seule fois. L'assistant produit
@@ -113,7 +114,7 @@ sequenceDiagram
     A->>L: Synchroniser l'identité et émettre la clé
     L-->>P: Clé temporaire via le canal privé
     P-->>S: Affichage unique
-    S->>E: Requête signée par clé virtuelle
+    S->>E: Requête avec clé virtuelle
     E->>L: Requête validée
     L->>R: Vérifier coordination et plafonds
     alt Coordination perdue ou quota dépassé

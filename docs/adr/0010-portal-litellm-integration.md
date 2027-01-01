@@ -70,3 +70,7 @@ L’[ADR 0013](0013-portal-redis-coordination.md) précise la coordination persi
 Le [contrat implémenté](../portal-litellm-client.md) et le [rapport de validation](../portal-integration-validation.md) décrivent les contrôles hors ligne.
 
 L’intégration exige des tests de contrat sur les deux transports. L’activation dépend des preuves d’isolation, de révocation, de quotas et de reprise. Les bases de démonstration et de recette ne sont jamais partagées. Le [protocole de recette](../portal-integration-acceptance.md) précise les points d’arrêt et la marche arrière.
+
+## État du candidat v1.1.0-rc.1
+
+Recette administrative et intégration du portail qualifiées sur Ubuntu. [PR #24](https://github.com/farah-ben-harb/localvibecoding/pull/24) · [Preuves et limites](../portal-admin-recipe-report.md) · [Rapport de synthèse](../esigelec-final-report.md).

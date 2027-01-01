@@ -14,3 +14,7 @@ seront approuvés avant l'essai.
 Cette décision garde un historique vérifiable et permet d'arrêter la campagne
 à un palier inférieur. Si les critères échouent, maintenir l'entrée fermée,
 documenter l'arrêt et appliquer la [procédure de retour arrière](../ubuntu-deployment.md).
+
+## État du candidat v1.1.0-rc.1
+
+Cahier de recette prêt pour revue. Les seuils et mesures de capacité restent à établir. [PR #42](https://github.com/farah-ben-harb/localvibecoding/pull/42) · [Preuves et limites](../esigelec-acceptance.md) · [Rapport de synthèse](../esigelec-final-report.md).

@@ -1,5 +1,20 @@
 # Historique des changements
 
+## v1.1.0-rc.1 — Candidat pour la qualification ESIGELEC
+
+Candidat en revue. Les sept fusions ont été vérifiées sur `main`.
+Les [notes de version](docs/release-notes-v1.1.0-rc.1.md) et le
+[rapport de préparation](docs/esigelec-final-report.md) précisent
+les preuves et le périmètre restant à qualifier.
+
+- [PR #24](https://github.com/farah-ben-harb/localvibecoding/pull/24) — Portail connecté à LiteLLM, identités stables, clés virtuelles, comptes de consommation PostgreSQL et coordination Redis TLS. Claude Code CLI qualifié sur CPU. OpenCode expérimental après échecs de contenu.
+- [PR #37](https://github.com/farah-ben-harb/localvibecoding/pull/37) — Nginx HTTPS, origines distinctes, filtrage, isolation et SSE.
+- [PR #38](https://github.com/farah-ben-harb/localvibecoding/pull/38) — OIDC avec PKCE, rôles locaux et révocation, testés avec un fournisseur fictif.
+- [PR #39](https://github.com/farah-ben-harb/localvibecoding/pull/39) — Métriques privées, alertes Prometheus et tableau Grafana.
+- [PR #40](https://github.com/farah-ben-harb/localvibecoding/pull/40) — Installation Ubuntu hors ligne, unités systemd, diagnostic et reprise des trois stockages.
+- [PR #41](https://github.com/farah-ben-harb/localvibecoding/pull/41) — Recettes isolées HTTPS, quotas et restauration sur Ubuntu.
+- [PR #42](https://github.com/farah-ben-harb/localvibecoding/pull/42) — Architecture institutionnelle, guides et protocole de charge à sept paliers.
+
 ## v1.0.0 — Laboratoire Windows validé
 
 - Tests GitHub Actions sous Windows et Ubuntu, rapports JUnit, contrôle des configurations et vérification des dépendances.
