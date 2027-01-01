@@ -70,7 +70,10 @@ def certificate(root):
         .not_valid_after(now + timedelta(hours=2))
         .add_extension(
             x509.SubjectAlternativeName(
-                [x509.IPAddress(ipaddress.ip_address("127.0.0.1"))]
+                [
+                    x509.IPAddress(ipaddress.ip_address("127.0.0.1")),
+                    x509.DNSName("portal.internal"),
+                ]
             ),
             critical=False,
         )

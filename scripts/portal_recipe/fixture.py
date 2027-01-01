@@ -6,7 +6,7 @@ import json
 import threading
 import time
 
-from starlette.responses import JSONResponse, Response
+from starlette.responses import JSONResponse, Response, StreamingResponse
 
 from portal.store import MODELS
 
@@ -50,6 +50,8 @@ class Fixture:
         self.calls = []
         self.rejections = []
         self.routes = []
+        self.allow_stream = False
+        self.completed = threading.Event()
         self.hold = threading.Event()
         self.entered = threading.Event()
 
@@ -75,7 +77,9 @@ class Fixture:
             model = payload["model"]
         except (ValueError, KeyError, TypeError):
             return Response(status_code=400)
-        if model not in BACKENDS.values() or payload.get("stream"):
+        if model not in BACKENDS.values() or (
+            payload.get("stream") and not self.allow_stream
+        ):
             self.rejections.append(
                 "modèle" if model not in BACKENDS.values() else "stream"
             )
@@ -89,6 +93,8 @@ class Fixture:
                 if self.guard.low.is_set() or time.monotonic() >= end:
                     return Response(status_code=503)
                 await asyncio.sleep(0.02)
+        if payload.get("stream") and request.url.path == CHAT:
+            return StreamingResponse(self.stream(model), media_type="text/event-stream")
         if request.url.path == RESPONSES:
             return JSONResponse(
                 {
@@ -135,3 +141,26 @@ class Fixture:
                 "usage": USAGE,
             }
         )
+
+    async def stream(self, model):
+        self.completed.clear()
+        base = {
+            "id": "chatcmpl-fixture",
+            "object": "chat.completion.chunk",
+            "model": model,
+            "created": int(time.time()),
+        }
+        for content in ("first", "second"):
+            chunk = {
+                **base,
+                "choices": [
+                    {"index": 0, "delta": {"content": content}, "finish_reason": None}
+                ],
+            }
+            yield "data: " + json.dumps(chunk) + "\n\n"
+            await asyncio.sleep(0.7)
+        end = {**base, "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}
+        yield "data: " + json.dumps(end) + "\n\n"
+        yield "data: " + json.dumps({**base, "choices": [], "usage": USAGE}) + "\n\n"
+        self.completed.set()
+        yield "data: [DONE]\n\n"

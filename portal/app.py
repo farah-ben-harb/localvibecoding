@@ -19,6 +19,8 @@ def create_app(store, origin=ORIGIN, gateway=None):
     mode = "litellm" if isinstance(gateway, LiteLLMClient) else "simulation"
     if mode == "litellm" and gateway.source == "litellm" and not origin.startswith("https://"):
         raise ValueError("Origine HTTPS obligatoire pour le portail connecté.")
+    if mode == "litellm" and getattr(gateway, "portal_origin", origin) != origin:
+        raise ValueError("Origine publique incohérente.")
     store.initialize(mode)
     keys.initialize(store)
     app.state.store = store

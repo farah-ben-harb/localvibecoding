@@ -1,0 +1,39 @@
+import unittest
+
+from portal.edge import AGENT_ROUTES, render, validate_hosts
+from portal.litellm import LiteLLMClient
+
+
+class EdgeTests(unittest.TestCase):
+    def test_strict_origins(self):
+        names = ("portal.example.test", "agents.example.test")
+        client = LiteLLMClient("a" * 24, public_hosts=names)
+        self.assertEqual(client.agent_origin, "https://agents.example.test")
+        for value in (
+            names[0],
+            "localhost",
+            "http://host",
+            "host.test;\n",
+            "x.test#foo",
+            "a..b",
+            "127.0.0.1",
+        ):
+            with self.assertRaises(ValueError):
+                validate_hosts(names[0], value)
+
+    def test_edge_contract(self):
+        self.assertEqual(
+            AGENT_ROUTES,
+            {
+                "GET": ("/v1/models",),
+                "POST": (
+                    "/v1/messages",
+                    "/v1/messages?beta=true",
+                    "/v1/chat/completions",
+                ),
+            },
+        )
+        with self.assertRaises(ValueError):
+            render("/tmp/edge", bind="0.0.0.0")
+        with self.assertRaises(ValueError):
+            render("/tmp/edge", management="0.0.0.0/0")

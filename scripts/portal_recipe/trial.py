@@ -90,6 +90,8 @@ class Trial:
         self.ready = set()
         self.coordination = None
         self.engine = None
+        self.edge = None
+        self.portal_origin = PORTAL
         self.services = []
         self.portal = None
         self.store = Store(root / "portal.sqlite3")
@@ -221,8 +223,13 @@ class Trial:
 
     def start_portal(self):
         self.guard.check()
-        self.gateway = LiteLLMClient(self.service, ca_file=self.public)
-        app = create_app(self.store, origin=PORTAL, gateway=self.gateway)
+        hosts = self.edge.hosts if self.edge else None
+        self.gateway = LiteLLMClient(
+            self.service, ca_file=self.public, public_hosts=hosts
+        )
+        if self.edge:
+            self.portal_origin = self.gateway.portal_origin
+        app = create_app(self.store, origin=self.portal_origin, gateway=self.gateway)
         recover_after_restart(self.store)
         self.portal = self.serve(app, 8766, self.tls)
         self.record("Portail 8766", 200)
@@ -250,7 +257,7 @@ class Trial:
         self.phase = "démarrage LiteLLM"
         self.start_proxy()
         self.serve(self.channels.admin, 4102, self.tls)
-        if self.local:
+        if self.local or self.edge:
             from scripts.portal_runtime import AgentEntrance
 
             self.entrance = AgentEntrance(
@@ -269,6 +276,8 @@ class Trial:
                     models = models[:1]
                 self.users[login] = add_user(db, login, login, role, password, models)
         self.start_portal()
+        if self.edge:
+            self.edge.start()
         self.check_listeners()
 
     def check_listeners(self):
@@ -276,6 +285,10 @@ class Trial:
         expected = {55433, 4101, 4102, 4103, 8766}
         if not self.local:
             expected.add(11436)
+        if self.edge:
+            expected.add(443)
+            if ("127.0.0.1", 443, self.edge.process.pid) not in observed:
+                raise Abort("écoute Nginx")
         if self.engine:
             expected.add(11434)
             if (
@@ -346,6 +359,7 @@ class Trial:
     def close(self):
         errors = []
         for step, action in [
+            ("Nginx", self.edge.stop if self.edge else None),
             ("portail", self.portal.stop if self.portal else None),
             ("révocation", self.cleanup_keys if not self.guard.low.is_set() else None),
             ("clients", self.close_clients),
@@ -400,14 +414,19 @@ class Trial:
 
     def check_secrets(self):
         values = [value.encode() for value in self.channels.secrets]
-        for path in (self.cluster.log, self.store.path, self.config):
+        paths = [self.cluster.log, self.store.path, self.config]
+        if self.edge:
+            paths.append(self.root / "nginx-error.log")
+        for path in paths:
             if path.exists() and any(value in path.read_bytes() for value in values):
                 raise Abort("secret persistant")
         self.record("Secrets dans les journaux et la base portail", 0)
 
     def report(self, status):
         result = {
-            "mode": "e2e"
+            "mode": "edge"
+            if self.edge
+            else "e2e"
             if self.local
             else "quotas"
             if self.channels.fixture
@@ -448,9 +467,20 @@ def main():
         signal.signal(signal.SIGTERM, signal.default_int_handler)
     elif sys.platform != "win32":
         raise Abort("plateforme non prise en charge")
-    if sys.argv[1:] not in ([], ["--quotas"], ["--quotas", "--redis"], ["--e2e"]):
+    if sys.argv[1:] not in (
+        [],
+        ["--quotas"],
+        ["--quotas", "--redis"],
+        ["--e2e"],
+        ["--edge"],
+    ):
         raise Abort("option non reconnue")
-    quotas = "--quotas" in sys.argv[1:]
+    edge = sys.argv[1:] == ["--edge"]
+    if edge:
+        from .linux import check_isolation
+
+        check_isolation()
+    quotas = "--quotas" in sys.argv[1:] or edge
     local = sys.argv[1:] == ["--e2e"]
     if local:
         from .e2e import preflight
@@ -459,7 +489,7 @@ def main():
         if diagnostic["blockers"]:
             print("Prérequis", diagnostic["blockers"], flush=True)
             raise Abort("prérequis locaux incomplets")
-    redis_mode = "--redis" in sys.argv[1:] or local
+    redis_mode = "--redis" in sys.argv[1:] or local or edge
     if redis_mode and not local and sys.platform != "linux":
         raise Abort("Redis réservé au runner Linux")
     if sys.platform == "linux" and not (quotas or local):
@@ -479,13 +509,20 @@ def main():
             )
             status = "échec"
             try:
+                if edge:
+                    from .edge import Edge, exercise
+
+                    trial.edge = Edge(trial)
+                    trial.channels.worker_ports = (4101,)
+                    trial.channels.fixture.allow_stream = True
                 trial.start()
                 if local:
                     from .e2e import exercise
-                elif quotas:
-                    from .quotas import exercise
-                else:
-                    from .checks import exercise
+                elif not edge:
+                    if quotas:
+                        from .quotas import exercise
+                    else:
+                        from .checks import exercise
 
                 exercise(trial)
                 status = "succès"

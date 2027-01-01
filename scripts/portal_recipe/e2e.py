@@ -135,9 +135,10 @@ def wizard(trial, student, key, agent):
         (200,),
     )
     # Les instructions restent du texte. Aucun script retourné par HTTP n'est exécuté.
-    if result.json() != commands(data, AGENT_ORIGIN):
+    origin = trial.gateway.agent_origin
+    if result.json() != commands(data, origin):
         raise Abort("configuration inattendue")
-    return configuration(data, AGENT_ORIGIN)
+    return configuration(data, origin)
 
 
 def correct_code(text):
