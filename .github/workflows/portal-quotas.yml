@@ -2,7 +2,7 @@ name: Portal quota qualification
 
 on:
   push:
-    branches: [feat/portal-litellm-integration]
+    branches: [feat/portal-litellm-integration, feat/platform-devsecops, feat/esigelec-readiness, main]
     paths:
       - .github/workflows/portal-quotas.yml
       - .github/actions/portal-linux/**
@@ -12,6 +12,9 @@ on:
       - config/portal-litellm.yaml
       - portal/**
       - config/requirements-windows.lock
+      - scripts/ubuntu*.py
+      - monitoring/portal_metrics.py
+      - .github/workflows/ci.yml
   workflow_dispatch:
 
 permissions:
@@ -23,7 +26,12 @@ concurrency:
 
 jobs:
   qualify:
-    if: github.ref == 'refs/heads/feat/portal-litellm-integration'
+    if: >-
+      github.event.repository.fork == false &&
+      (github.ref == 'refs/heads/feat/portal-litellm-integration' ||
+       github.ref == 'refs/heads/feat/platform-devsecops' ||
+       github.ref == 'refs/heads/feat/esigelec-readiness' ||
+       github.ref == 'refs/heads/main')
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     env:
@@ -52,7 +60,18 @@ jobs:
           TRIAL_REDIS_LIBS: ${{ runner.temp }}/redis-bin/usr/lib/x86_64-linux-gnu
         run: |
           umask 077
-          timeout --signal=TERM --kill-after=90s 600s .venv312/bin/python -m scripts.portal_recipe.trial --quotas --redis
+          host_network=$(readlink /proc/self/ns/net)
+          sudo -n /usr/bin/unshare --net --pid --fork --mount-proc --kill-child -- \
+            /bin/bash -eu -c '
+              /usr/sbin/ip link set lo up
+              /usr/bin/setpriv --reuid "$1" --regid "$2" --clear-groups --no-new-privs --bounding-set=-all \
+                /usr/bin/env -i PATH="$3" HOME="$4" RUNNER_TEMP="$4" PYTHONUTF8=1 \
+                GITHUB_ACTIONS=true RUNNER_OS=Linux RUNNER_ENVIRONMENT=github-hosted \
+                GITHUB_REF="$5" GITHUB_SHA="$6" GITHUB_RUN_ID="$7" HOST_NETWORK_ID="$8" \
+                TRIAL_REDIS_BINARY="$9" TRIAL_REDIS_LIBS="${10}" \
+                /usr/bin/timeout --signal=TERM --kill-after=90s 600s .venv312/bin/python -m scripts.portal_recipe.trial --quotas --redis
+            ' isolated "$(id -u)" "$(id -g)" "$PATH" "$RUNNER_TEMP" "$GITHUB_REF" "$GITHUB_SHA" "$GITHUB_RUN_ID" \
+            "$host_network" "$TRIAL_REDIS_BINARY" "$TRIAL_REDIS_LIBS"
       - name: Verify cleanup and publish summary
         if: always()
         shell: bash

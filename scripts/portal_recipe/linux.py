@@ -26,6 +26,9 @@ def check_isolation():
             "refs/heads/feat/portal-litellm-integration",
             "refs/heads/feat/portal-nginx-hardening",
             "refs/heads/feat/ubuntu-deployment",
+            "refs/heads/feat/platform-devsecops",
+            "refs/heads/feat/esigelec-readiness",
+            "refs/heads/main",
         }
         or os.getenv("HOST_NETWORK_ID") == os.readlink("/proc/self/ns/net")
         or not os.getenv("HOST_NETWORK_ID")

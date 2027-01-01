@@ -2,7 +2,7 @@ name: Portal HTTPS qualification
 
 on:
   push:
-    branches: [feat/portal-nginx-hardening]
+    branches: [feat/portal-nginx-hardening, feat/platform-devsecops, feat/esigelec-readiness, main]
     paths:
       - .github/workflows/portal-edge.yml
       - .github/actions/portal-linux/**
@@ -12,6 +12,9 @@ on:
       - config/portal-litellm.yaml
       - portal/**
       - config/requirements-windows.lock
+      - scripts/ubuntu*.py
+      - monitoring/portal_metrics.py
+      - .github/workflows/ci.yml
   workflow_dispatch:
 
 permissions:
@@ -23,7 +26,12 @@ concurrency:
 
 jobs:
   qualify:
-    if: github.ref == 'refs/heads/feat/portal-nginx-hardening'
+    if: >-
+      github.event.repository.fork == false &&
+      (github.ref == 'refs/heads/feat/portal-nginx-hardening' ||
+       github.ref == 'refs/heads/feat/platform-devsecops' ||
+       github.ref == 'refs/heads/feat/esigelec-readiness' ||
+       github.ref == 'refs/heads/main')
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     env:

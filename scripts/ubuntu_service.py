@@ -72,10 +72,10 @@ def worker_env():
 
 
 class Admin:
-    def __init__(self):
-        self.service = secret("service")
-        self.master = secret("master")
-        self.proof = secret("channel")
+    def __init__(self, *, service, master, proof):
+        self.service = service
+        self.master = master
+        self.proof = proof
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
@@ -240,7 +240,15 @@ def run(name, cfg):
     elif name == "provision":
         provision(cfg)
     elif name in ("portal", "admin"):
-        app = portal(cfg) if name == "portal" else Admin()
+        app = (
+            portal(cfg)
+            if name == "portal"
+            else Admin(
+                service=secret("service"),
+                master=secret("master"),
+                proof=secret("channel"),
+            )
+        )
         uvicorn.run(
             app,
             host="127.0.0.1",

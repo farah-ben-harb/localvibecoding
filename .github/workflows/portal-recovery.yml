@@ -2,18 +2,20 @@ name: Portal recovery
 
 on:
   push:
-    branches: [feat/ubuntu-deployment]
+    branches: [feat/ubuntu-deployment, feat/platform-devsecops, feat/esigelec-readiness, main]
     paths:
       - .github/workflows/portal-recovery.yml
       - .github/actions/portal-linux/**
       - scripts/portal_recipe/**
       - scripts/portal_runtime.py
-      - scripts/ubuntu*.py
       - deploy/ubuntu/**
       - tests/test_ubuntu.py
       - config/portal-litellm.yaml
       - portal/**
       - config/requirements-windows.lock
+      - scripts/ubuntu*.py
+      - monitoring/portal_metrics.py
+      - .github/workflows/ci.yml
   workflow_dispatch:
 
 permissions:
@@ -25,7 +27,12 @@ concurrency:
 
 jobs:
   qualify:
-    if: github.ref == 'refs/heads/feat/ubuntu-deployment'
+    if: >-
+      github.event.repository.fork == false &&
+      (github.ref == 'refs/heads/feat/ubuntu-deployment' ||
+       github.ref == 'refs/heads/feat/platform-devsecops' ||
+       github.ref == 'refs/heads/feat/esigelec-readiness' ||
+       github.ref == 'refs/heads/main')
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     env:
@@ -48,7 +55,18 @@ jobs:
           python-version: '3.12.10'
       - uses: ./.github/actions/portal-linux
       - name: Verify deployment and recovery
-        run: .venv312/bin/python -m unittest discover tests -p test_ubuntu.py
+        run: |
+          .venv312/bin/python -m unittest discover tests -p test_ubuntu.py
+          .venv312/bin/python -m unittest discover tests -p test_portal_metrics.py
+          .venv312/bin/python -m unittest discover portal/tests -p test_oidc.py
+          .venv312/bin/python - <<'PY'
+          from pathlib import Path
+          from scripts.ubuntu import profile
+          from scripts.ubuntu_units import prepare
+          import os
+          prepare(profile(Path("deploy/ubuntu/profile.example.json")), Path(os.environ["RUNNER_TEMP"]) / "units")
+          PY
+          systemd-analyze verify "$RUNNER_TEMP"/units/*.service "$RUNNER_TEMP"/units/localvibe.target
       - name: Run isolated restore
         shell: bash
         env:

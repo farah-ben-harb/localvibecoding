@@ -77,6 +77,27 @@ class Edge:
         self.process = None
         self.trust = certificates(trial.root)
 
+    async def admin(self, scope, receive, send):
+        from scripts.ubuntu_service import Admin
+
+        trial = self.trial
+        service = Admin(service=trial.service, master=trial.master, proof=trial.proof)
+        if scope["type"] != "http" or scope["path"] != "/key/generate":
+            return await service(scope, receive, send)
+        status = None
+
+        async def verify_generation(message):
+            nonlocal status
+            if message["type"] == "http.response.start":
+                status = message["status"]
+            if message["type"] == "http.response.body" and status == 200:
+                issued = json.loads(message["body"])["key"]
+                trial.channels.issued.append(issued)
+                trial.channels.secrets.append(issued)
+            await send(message)
+
+        return await service(scope, receive, verify_generation)
+
     def start(self):
         self.trial.phase = "Nginx"
         self.trial.guard.check()
@@ -314,4 +335,15 @@ def exercise(trial):
         (200,),
     )
     models(trial, agents, rotated, "Clé révoquée", None)
+    data = trial.metrics.export()
+    if any(secret.encode() in data for secret in trial.channels.secrets):
+        raise Abort("Secret dans les métriques")
+    for expected in (
+        b'portal_requests_total{route="chat",status="429"} 2.0',
+        b'portal_requests_total{route="chat",status="503"} 1.0',
+        b'portal_first_token_seconds_count{route="chat"} 1.0',
+    ):
+        if expected not in data:
+            raise Abort("Métriques du relais divergentes")
+    trial.record("Métriques SSE et refus HTTPS vérifiés", 1)
     trial.phase = "verdict"
