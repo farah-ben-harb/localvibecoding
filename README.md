@@ -5,11 +5,24 @@
 
 **Run two coding agents on the same local model and see which tasks each one solves.**
 
-Claude Code CLI is the primary agent, with OpenCode as an alternative and Claude Desktop as a companion for text chat. The [Desktop qualification](docs/agents/claude-desktop.md) verified a read-only MCP round trip. Both file-read attempts returned JSON text without executing the tool. The experimental Code profile is inactive.
+Claude Code CLI is the primary agent, with OpenCode as an experimental alternative and Claude Desktop as a companion for text chat. The [Desktop qualification](docs/agents/claude-desktop.md) verified a read-only MCP round trip. Both file-read attempts returned JSON text without executing the tool. The experimental Code profile is inactive.
 
 LocalVibeCoding AI runs OpenCode and Claude Code on your own hardware. Both agents use LiteLLM to reach Qwen3 models served by Ollama. For each task, the agents start in separate workspaces with identical input files and tool permissions. An [independent evaluator](benchmarks/agents/evaluator.py) checks the files, tool calls, and final answers.
 
 [Quick start](#quick-start) · [Architecture](#architecture) · [Benchmark results](#benchmark-results) · [Documentation](#documentation)
+
+## ESIGELEC deployment
+
+The [deployment dossier](docs/esigelec-readiness.md) brings together the
+[Ubuntu installation guide](docs/ubuntu-deployment.md), [architecture and ports](docs/esigelec-architecture.md),
+[student and administrator guide](docs/esigelec-usage.md), [acceptance tests](docs/esigelec-acceptance.md)
+and [30-student campaign](docs/esigelec-load.md).
+
+Claude Code CLI passed the Ubuntu CPU exercise with Qwen3 1.7B. OpenCode
+returned HTTP 200 twice and failed both content checks in the final run.
+The [full report](docs/portal-e2e-ubuntu.md) preserves these results.
+Campus OIDC, the target GPU configuration and the student capacity
+require on-site approval and testing.
 
 ## What the benchmarks reveal
 
@@ -38,6 +51,8 @@ With both agent clients installed, run a streaming inference check. Each agent t
 For the full stack, omit `-Light` to start Prometheus, Grafana, and the metrics exporter. The [user guide](docs/user-guide.md) covers GitHub reads, quota tests, and individual agent sessions.
 
 ## Architecture
+
+The Windows laboratory below uses Ollama. The proposed Ubuntu deployment uses two HTTPS names on port 443, private services and a locally selected vLLM model. [See the institutional architecture](docs/esigelec-architecture.md).
 
 ```mermaid
 flowchart LR
@@ -92,14 +107,13 @@ The [HTTPS profile](docs/portal-https.md) defines separate portal and agent orig
 
 The [OIDC profile](docs/portal-oidc.md) uses Authorization Code with PKCE and local role assignments. The test issuer runs in memory. Institutional SSO requires separate configuration and acceptance.
 
-[CI et DevSecOps](docs/portal-devsecops.md) — Recettes isolées HTTPS, quotas et restauration sur Ubuntu.
+The [ESIGELEC deployment dossier](docs/esigelec-readiness.md) includes the on-site checklist and 30-student campaign.
 
+[Continuous qualification](docs/portal-devsecops.md) covers HTTPS, quotas and recovery on Ubuntu.
 
-[Déploiement Ubuntu](docs/ubuntu-deployment.md) — Profil hors ligne, unités systemd et restauration sur données fictives.
+The [Ubuntu deployment guide](docs/ubuntu-deployment.md) covers offline installation, systemd and recovery on synthetic data.
 
-
-[Supervision du portail](docs/portal-observability.md) — Tableau Grafana, collecte locale et règles Prometheus.
-
+The [observability guide](docs/portal-observability.md) covers the Grafana dashboard, private collectors and Prometheus alerts.
 
 ## Tests and verification
 
@@ -111,4 +125,3 @@ uv pip check --python .venv312\Scripts\python.exe
 ```
 
 [GitHub Actions](.github/workflows/ci.yml) runs the full suite on Windows and the portable subset on Ubuntu using fixtures and mocks. It also checks PowerShell scripts, Prometheus rules, configuration files, Python code, dependencies, and secrets. The [local acceptance report](docs/final-validation.md) covers live services, agent calls, key revocation, and recovery after restart.
-

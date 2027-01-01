@@ -47,6 +47,18 @@ Quatre tests OIDC, quatre tests de profil, deux tests de métriques et
 dix-huit contrôles de recette sont passés. Les unités ont été vérifiées
 par systemd-analyze, sans activation.
 
+Le [nouveau passage HTTPS](https://github.com/farah-ben-harb/localvibecoding/actions/runs/53132557196)
+a confirmé les deux générations, les deux refus 429 et le refus 503
+pendant la panne Redis. L'observateur a vérifié la mesure du premier
+événement SSE et les compteurs d'erreurs. Le contrôle final indique
+zéro clé résiduelle et zéro port ouvert.
+
+La [qualification des quotas](https://github.com/farah-ben-harb/localvibecoding/actions/runs/53132242215)
+a vérifié le redémarrage des deux workers, la panne Redis et la reprise.
+Les treize générations admises ont été rapprochées des agrégats. Les
+requêtes refusées n'ont déclenché aucune génération. La [CI générale](https://github.com/farah-ben-harb/localvibecoding/actions/runs/53132623837)
+a réussi sur la version documentée.
+
 ## Revue
 
 Contrôler le SHA, la conclusion et les preuves de chaque recette. Une
