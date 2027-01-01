@@ -314,4 +314,15 @@ def exercise(trial):
         (200,),
     )
     models(trial, agents, rotated, "Clé révoquée", None)
+    data = trial.metrics.export()
+    if any(secret.encode() in data for secret in trial.channels.secrets):
+        raise Abort("Secret dans les métriques")
+    for expected in (
+        b'portal_requests_total{route="chat",status="429"} 2.0',
+        b'portal_requests_total{route="chat",status="503"} 1.0',
+        b'portal_first_token_seconds_count{route="chat"} 1.0',
+    ):
+        if expected not in data:
+            raise Abort("Métriques du relais divergentes")
+    trial.record("Métriques SSE et refus HTTPS vérifiés", 1)
     trial.phase = "verdict"

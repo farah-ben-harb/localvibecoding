@@ -257,14 +257,25 @@ class Trial:
             self.coordination.start()
         self.phase = "démarrage LiteLLM"
         self.start_proxy()
-        self.serve(self.channels.admin, 4102, self.tls)
+        admin = self.channels.admin
+        if self.edge:
+            from scripts.ubuntu_service import Admin
+
+            admin = Admin(service=self.service, master=self.master, proof=self.proof)
+        self.serve(admin, 4102, self.tls)
         if self.local or self.edge:
             from scripts.portal_runtime import AgentEntrance
 
             self.entrance = AgentEntrance(
                 self.proof, guard=self.guard, blocked=tuple(self.channels.secrets)
             )
-            self.serve(self.entrance, 4103)
+            relay = self.entrance
+            if self.edge:
+                from monitoring.portal_metrics import Instrumented, Metrics
+
+                self.metrics = Metrics()
+                relay = Instrumented(relay, self.metrics)
+            self.serve(relay, 4103)
         else:
             self.serve(self.channels.agents, 4103)
         self.store.initialize("litellm")
@@ -483,7 +494,7 @@ def main():
         raise Abort("option non reconnue")
     edge = sys.argv[1:] == ["--edge"]
     recovery = sys.argv[1:] == ["--recovery"]
-    if edge or recovery:
+    if edge or recovery or (sys.platform == "linux" and "--quotas" in sys.argv):
         from .linux import check_isolation
 
         check_isolation()

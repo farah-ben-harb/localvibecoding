@@ -96,7 +96,7 @@ jobs:
           python -m compileall -q scripts benchmarks mcp_servers monitoring tests .github/ci
           python .github/ci/validate.py
           python -m compileall -q portal
-          ruff check portal scripts/portal_recipe scripts/portal_runtime.py
+          ruff check portal scripts/portal_recipe scripts/portal_runtime.py scripts/ubuntu*.py monitoring/portal_metrics.py tests/test_ubuntu.py tests/test_portal_metrics.py
           ruff check --select E9,F scripts benchmarks mcp_servers monitoring tests .github/ci
       - name: Verify and extract official binaries
         shell: bash
