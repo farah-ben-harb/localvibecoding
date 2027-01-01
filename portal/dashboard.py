@@ -9,7 +9,7 @@ from pydantic import Field
 from .auth import Credentials, Input, admin, current
 from .gateway import Uncertain, counters
 from .identities import check_editable
-from .keys import list_keys
+from .keys import GATEWAY_ERRORS, Operation, list_keys, revoke
 from .store import MODELS, USER_QUERY, add_user, audit, user_data
 
 router = APIRouter(prefix="/api")
@@ -56,6 +56,11 @@ def update(uid: str, data: Settings, request: Request, actor: Annotated[dict, De
             raise HTTPException(403, "Compte inaccessible.")
         if request.app.state.mode == "litellm":
             check_editable(db, uid)
+            if data.enabled and not row["enabled"]:
+                try:
+                    request.app.state.gateway.require_no_live_key(uid)
+                except GATEWAY_ERRORS:
+                    raise HTTPException(503, "Révocation à vérifier.") from None
             if data.enabled and not models:
                 raise HTTPException(422, "Un compte actif doit avoir au moins un modèle.")
         if request.app.state.mode == "litellm" or data.enabled != row["enabled"] or models != row["models"]:
@@ -67,6 +72,31 @@ def update(uid: str, data: Settings, request: Request, actor: Annotated[dict, De
                    (models, data.enabled, data.quota.rpm if data.quota else None,
                     data.quota.tpm if data.quota else None, uid))
         audit(db, actor["id"], "Droits et quotas modifiés", uid)
+    return {"ok": True}
+
+
+@router.post("/admin/users/{uid}/disable")
+def disable(uid: str, data: Operation, request: Request, actor: Annotated[dict, Depends(admin)]):
+    """Couper les sessions avant la révocation. Une réponse incertaine exige réconciliation."""
+    state = request.app.state
+    with state.store.transaction() as db:
+        target = db.execute("SELECT id FROM users WHERE id=? AND role='student'", (uid,)).fetchone()
+        if not target:
+            raise HTTPException(403, "Compte inaccessible.")
+        rows = list_keys(db, uid)
+        pending = [row for row in rows if row["state"] not in ("revoked", "failed", "expired")]
+        if pending and pending[0]["state"] != "active":
+            raise HTTPException(409, "Opération en cours. Vérifiez la clé avant la désactivation.")
+        db.execute("UPDATE users SET enabled=0 WHERE id=?", (uid,))
+        db.execute("DELETE FROM sessions WHERE owner=?", (uid,))
+        audit(db, actor["id"], "Compte désactivé", uid)
+    if pending:
+        revoke(state, actor, pending[0]["alias"], data)
+    if state.mode == "litellm":
+        try:
+            state.gateway.require_no_live_key(uid)
+        except GATEWAY_ERRORS:
+            raise HTTPException(503, "Révocation à vérifier.") from None
     return {"ok": True}
 
 

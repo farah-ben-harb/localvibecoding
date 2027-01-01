@@ -12,7 +12,7 @@ from .litellm import LiteLLMClient
 ORIGIN = "http://127.0.0.1:8765"
 
 
-def create_app(store, origin=ORIGIN, gateway=None):
+def create_app(store, origin=ORIGIN, gateway=None, *, oidc=None):
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     if gateway is not None and not isinstance(gateway, (LiteLLMClient, SimulatedGateway)):
         raise ValueError("Passerelle inconnue.")
@@ -27,13 +27,25 @@ def create_app(store, origin=ORIGIN, gateway=None):
     app.state.mode = mode
     app.state.gateway = SimulatedGateway(store) if gateway is None else gateway
     app.state.secure = origin.startswith("https://")
+    app.state.oidc = oidc
+    if oidc is not None:
+        from . import oidc as sso
+
+        if not app.state.secure or not isinstance(oidc, sso.Provider):
+            raise ValueError("OIDC exige HTTPS et un fournisseur configuré.")
+        app.state.callback = origin + "/api/oidc/callback"
+        with store.transaction() as db:
+            db.executescript(sso.SCHEMA)
+        app.include_router(sso.router)
 
     @app.middleware("http")
     async def protect(request: Request, call_next):
         headers = request.headers
         if headers.get("host") != origin.split("://")[1] or (
             headers.get("origin", origin) != origin
-            or headers.get("sec-fetch-site") == "cross-site"
+            or (headers.get("sec-fetch-site") == "cross-site" and not (
+                oidc is not None and request.method == "GET" and request.url.path == "/api/oidc/callback"
+            ))
         ):
             return JSONResponse({"detail": "Origine refusée."}, 403)
         if request.method not in ("GET", "HEAD"):
@@ -76,7 +88,7 @@ def create_app(store, origin=ORIGIN, gateway=None):
 
     @app.get("/api/status")
     def status():
-        return {"mode": mode}
+        return {"mode": mode, "oidc": oidc is not None}
 
     @app.get("/health")
     def health():

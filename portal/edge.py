@@ -17,6 +17,8 @@ PORTAL_ROUTES = {
         "/api/models",
         "/api/session",
         "/api/status",
+        "/api/oidc/start",
+        "/api/oidc/callback",
         "/api/dashboard",
         "/api/keys",
         "/api/admin/audit",
@@ -28,6 +30,7 @@ PORTAL_ROUTES = {
         "/api/wizard/check",
         "/api/wizard/configure",
         "/api/admin/users",
+        f"/api/admin/users/{UID}/disable",
         f"/api/admin/users/{UID}/sync",
         f"/api/keys/{ALIAS}/rotate",
         f"/api/keys/{ALIAS}/revoke",
@@ -53,6 +56,8 @@ def routes(name, rules):
     for method, paths in rules.items():
         for path in paths:
             pattern = path.replace(".", r"\.").replace("?", r"\?")
+            if path == "/api/oidc/callback":
+                pattern += r"\?(?:code=[A-Za-z0-9._~%-]+&state=[A-Za-z0-9_-]+|state=[A-Za-z0-9_-]+&code=[A-Za-z0-9._~%-]+)"
             result.append(f'    "~^{method}:{pattern}$" 1;')
     return (
         'map "$request_method:$request_uri" $' + name + "_allowed {\n"

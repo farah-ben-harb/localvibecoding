@@ -11,7 +11,17 @@ class EdgeTests(unittest.TestCase):
         for action in ("rotate", "revoke", "reconcile"):
             uri = "POST:/api/keys/portal-" + "a" * 32 + "/" + action
             self.assertTrue(any(re.fullmatch(pattern, uri) for pattern in patterns))
-            self.assertFalse(any(re.fullmatch(pattern, uri + "/") for pattern in patterns))
+            self.assertFalse(
+                any(re.fullmatch(pattern, uri + "/") for pattern in patterns)
+            )
+
+    def test_oidc_callback_is_bounded_to_code_and_state(self):
+        patterns = re.findall(r'"~([^"]+)" 1;', routes("portal", PORTAL_ROUTES))
+        path = "GET:/api/oidc/callback?code=example&state=state"
+        self.assertTrue(any(re.fullmatch(pattern, path) for pattern in patterns))
+        self.assertFalse(
+            any(re.fullmatch(pattern, path + "&url=untrusted") for pattern in patterns)
+        )
 
     def test_strict_origins(self):
         names = ("portal.example.test", "agents.example.test")

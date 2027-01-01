@@ -71,6 +71,12 @@ async function login() {
   const health = await fetch("/api/status", {cache:"no-store"}).then(response => response.json());
   if (!["simulation","litellm"].includes(health.mode)) throw new Error("Mode du portail indisponible.");
   const demo = health.mode === "simulation";
+  if (health.oidc) {
+    app.innerHTML = `<div class="login"><section><div class="stack">${brand}
+      <h1>Connexion</h1><a class="primary" href="/api/oidc/start">Se connecter avec le fournisseur d’identité</a>
+      </div></section></div>`;
+    return;
+  }
   app.innerHTML = `<div class="login"><aside>${brand}<div><h1>Vos modèles IA, en local.</h1>
     <p>Consultez votre consommation, gérez votre clé et configurez vos agents de développement.</p></div>
     <small>LocalVibeCoding AI · ESIGELEC</small></aside>
