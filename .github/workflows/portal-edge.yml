@@ -76,7 +76,7 @@ jobs:
               /usr/sbin/iptables -A OUTPUT -m owner --uid-owner 65534 ! -p tcp -j REJECT
               /usr/sbin/ip6tables -A OUTPUT -m owner --uid-owner 65534 -j REJECT
               /usr/bin/setpriv --reuid 65534 --regid 65534 --clear-groups --no-new-privs --bounding-set=-all \
-                /usr/bin/python3 -I scripts/portal_recipe/student.py &
+                /usr/bin/python3 -I - < scripts/portal_recipe/student.py &
               student=$!
               /usr/bin/setpriv --reuid "$1" --regid "$2" --clear-groups --no-new-privs --bounding-set=-all \
                 /usr/bin/env -i PATH="$3" HOME="$4" RUNNER_TEMP="$4" PYTHONUTF8=1 \

@@ -91,7 +91,21 @@ class Edge:
             "stdout": subprocess.DEVNULL,
             "stderr": subprocess.DEVNULL,
         }
-        subprocess.run([*args, "-t"], timeout=8, check=True, **options)
+        result = subprocess.run(
+            [*args, "-t"], check=False, timeout=8, **{**options, "stderr": subprocess.PIPE}
+        )
+        if result.returncode:
+            for marker in (
+                b"directive",
+                b"permission denied",
+                b"certificate",
+                b"file",
+                b"syntax",
+                b"invalid",
+            ):
+                if marker in result.stderr.lower():
+                    self.trial.record("Diagnostic Nginx", marker.decode())
+            raise Abort("nginx -t")
         self.trial.record("nginx -t", 0)
         self.process = subprocess.Popen([*args, "-g", "daemon off;"], **options)
         for _ in range(60):
