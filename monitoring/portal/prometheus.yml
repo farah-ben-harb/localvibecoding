@@ -1,0 +1,21 @@
+global:
+  scrape_interval: 30s
+  scrape_timeout: 8s
+  evaluation_interval: 30s
+rule_files: [alerts.yml]
+scrape_configs:
+  - job_name: portal-agents
+    static_configs:
+      - targets: ["127.0.0.1:9110"]
+  - job_name: portal-health
+    static_configs:
+      - targets: ["127.0.0.1:9111"]
+  - job_name: vllm
+    static_configs:
+      - targets: ["127.0.0.1:8000"]
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: 'vllm:(time_to_first_token_seconds|e2e_request_latency_seconds)_(sum|count|bucket)|vllm:(generation_tokens_total|prompt_tokens_total|num_requests_running|num_requests_waiting|kv_cache_usage_perc)'
+        action: keep
+      - regex: '__name__|job|instance|le'
+        action: labelkeep
