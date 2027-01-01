@@ -16,6 +16,8 @@ def publish(result, secrets):
     lines = [
         "# Recette HTTPS Nginx"
         if result.get("mode") == "edge"
+        else "# Restauration isolée PostgreSQL, Redis et portail"
+        if result.get("mode") == "recovery"
         else "# Recette E2E CPU du portail"
         if result.get("mode") == "e2e"
         else "# Qualification des quotas LiteLLM",

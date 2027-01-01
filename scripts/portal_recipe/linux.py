@@ -25,6 +25,7 @@ def check_isolation():
         not in {
             "refs/heads/feat/portal-litellm-integration",
             "refs/heads/feat/portal-nginx-hardening",
+            "refs/heads/feat/ubuntu-deployment",
         }
         or os.getenv("HOST_NETWORK_ID") == os.readlink("/proc/self/ns/net")
         or not os.getenv("HOST_NETWORK_ID")

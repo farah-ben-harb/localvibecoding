@@ -427,7 +427,9 @@ class Trial:
 
     def report(self, status):
         result = {
-            "mode": "edge"
+            "mode": "recovery"
+            if getattr(self, "recovery", False)
+            else "edge"
             if self.edge
             else "e2e"
             if self.local
@@ -476,10 +478,12 @@ def main():
         ["--quotas", "--redis"],
         ["--e2e"],
         ["--edge"],
+        ["--recovery"],
     ):
         raise Abort("option non reconnue")
     edge = sys.argv[1:] == ["--edge"]
-    if edge:
+    recovery = sys.argv[1:] == ["--recovery"]
+    if edge or recovery:
         from .linux import check_isolation
 
         check_isolation()
@@ -492,10 +496,10 @@ def main():
         if diagnostic["blockers"]:
             print("Prérequis", diagnostic["blockers"], flush=True)
             raise Abort("prérequis locaux incomplets")
-    redis_mode = "--redis" in sys.argv[1:] or local or edge
+    redis_mode = "--redis" in sys.argv[1:] or local or edge or recovery
     if redis_mode and not local and sys.platform != "linux":
         raise Abort("Redis réservé au runner Linux")
-    if sys.platform == "linux" and not (quotas or local):
+    if sys.platform == "linux" and not (quotas or local or recovery):
         raise Abort("qualification explicite requise")
     logging.disable(logging.CRITICAL)
     check_ports()
@@ -518,10 +522,15 @@ def main():
                     trial.edge = Edge(trial)
                     trial.channels.worker_ports = (4101,)
                     trial.channels.fixture.allow_stream = True
-                trial.start()
+                if recovery:
+                    from .recovery import exercise
+
+                    trial.recovery = True
+                else:
+                    trial.start()
                 if local:
                     from .e2e import exercise
-                elif not edge:
+                elif not edge and not recovery:
                     if quotas:
                         from .quotas import exercise
                     else:
