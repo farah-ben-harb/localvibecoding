@@ -74,6 +74,10 @@ def create_app(store, origin=ORIGIN, gateway=None):
     def home():
         return FileResponse(web / "index.html")
 
+    @app.get("/api/status")
+    def status():
+        return {"mode": mode}
+
     @app.get("/health")
     def health():
         return {"mode": mode}

@@ -22,7 +22,7 @@ PACKAGES = ROOT / (
     ".venv312/Lib/site-packages" if WINDOWS else ".venv312/lib/python3.12/site-packages"
 )
 CACHE = ROOT / "artifacts/prisma"
-PORTS = (443, 55433, 4101, 4102, 4103, 4104, 8766, 11436, 46379)
+PORTS = (55433, 4101, 4102, 4103, 4104, 8766, 11436, 46379)
 MINIMUM = 4 * 1024**3
 
 
@@ -60,8 +60,10 @@ class Guard:
         self.thread.join(1)
 
 
-def listeners(*, ollama=False):
+def listeners(*, ollama=False, edge=False):
     ports = (*PORTS, 11434) if ollama else PORTS
+    if edge:
+        ports = (*ports, 443)
     return [
         (c.laddr.ip, c.laddr.port, c.pid)
         for c in psutil.net_connections(kind="tcp")

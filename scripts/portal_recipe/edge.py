@@ -176,6 +176,7 @@ def exercise(trial):
     agents = make_client(trial, trial.gateway.agent_origin, tls=True)
     for client, method, path, status, options in (
         (portal, "GET", "/", 200, {}),
+        (portal, "GET", "/api/status", 200, {}),
         (portal, "GET", "/api/dashboard", 401, {}),
         (portal, "GET", "/v1/models", 404, {}),
         (portal, "GET", "/health", 404, {}),

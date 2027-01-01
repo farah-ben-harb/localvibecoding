@@ -281,7 +281,7 @@ class Trial:
         self.check_listeners()
 
     def check_listeners(self):
-        observed = listeners(ollama=bool(self.engine))
+        observed = listeners(ollama=bool(self.engine), edge=bool(self.edge))
         expected = {55433, 4101, 4102, 4103, 8766}
         if not self.local:
             expected.add(11436)
@@ -402,7 +402,7 @@ class Trial:
             )
         else:
             self.record("Appels au fournisseur", self.channels.provider_requests)
-        remaining = listeners(ollama=bool(self.engine))
+        remaining = listeners(ollama=bool(self.engine), edge=bool(self.edge))
         self.record("Ports encore ouverts", len(remaining))
         self.record("Requêtes refusées du fournisseur", self.channels.provider_denied)
         if errors or remaining or self.channels.provider_denied:

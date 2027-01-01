@@ -49,7 +49,13 @@ jobs:
         shell: bash
         run: |
           cd "$RUNNER_TEMP"
-          apt-get download nginx
+          mkdir -p nginx-lists/partial
+          printf '%s\n' \
+            'deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://archive.ubuntu.com/ubuntu noble main' \
+            'deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://security.ubuntu.com/ubuntu noble-security main' > nginx.list
+          options=(-o "Dir::State::lists=$PWD/nginx-lists" -o "Dir::Etc::sourcelist=$PWD/nginx.list" -o Dir::Etc::sourceparts=- -o Acquire::Languages=none)
+          apt-get "${options[@]}" update
+          apt-get "${options[@]}" download nginx
           dpkg-deb -x nginx_*.deb nginx-bin
           "$RUNNER_TEMP/nginx-bin/usr/sbin/nginx" -v
       - name: Run isolated HTTPS qualification
@@ -67,12 +73,18 @@ jobs:
               /usr/sbin/sysctl -w net.ipv4.ip_unprivileged_port_start=443
               /usr/bin/mount --bind "$4/hosts" /etc/hosts
               /usr/sbin/iptables -A OUTPUT -m owner --uid-owner 65534 -p tcp ! --dport 443 -j REJECT
-              exec /usr/bin/setpriv --reuid "$1" --regid "$2" --clear-groups --no-new-privs --bounding-set=-all \
+              /usr/sbin/iptables -A OUTPUT -m owner --uid-owner 65534 ! -p tcp -j REJECT
+              /usr/sbin/ip6tables -A OUTPUT -m owner --uid-owner 65534 -j REJECT
+              /usr/bin/setpriv --reuid 65534 --regid 65534 --clear-groups --no-new-privs --bounding-set=-all \
+                /usr/bin/python3 -I scripts/portal_recipe/student.py &
+              student=$!
+              /usr/bin/setpriv --reuid "$1" --regid "$2" --clear-groups --no-new-privs --bounding-set=-all \
                 /usr/bin/env -i PATH="$3" HOME="$4" RUNNER_TEMP="$4" PYTHONUTF8=1 \
                 GITHUB_ACTIONS=true RUNNER_OS=Linux RUNNER_ENVIRONMENT=github-hosted \
                 GITHUB_REF="$5" GITHUB_SHA="$6" GITHUB_RUN_ID="$7" HOST_NETWORK_ID="$8" \
                 TRIAL_REDIS_BINARY="$9" TRIAL_REDIS_LIBS="${10}" TRIAL_NGINX="$4/nginx-bin/usr/sbin/nginx" \
                 /usr/bin/timeout --signal=TERM --kill-after=90s 600s .venv312/bin/python -m scripts.portal_recipe.trial --edge
+              wait "$student"
             ' isolated "$(id -u)" "$(id -g)" "$PATH" "$RUNNER_TEMP" "$GITHUB_REF" "$GITHUB_SHA" "$GITHUB_RUN_ID" \
             "$host_network" "$TRIAL_REDIS_BINARY" "$TRIAL_REDIS_LIBS"
       - name: Verify cleanup and publish summary

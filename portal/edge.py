@@ -16,6 +16,7 @@ PORTAL_ROUTES = {
         "/assets/portal.js",
         "/api/models",
         "/api/session",
+        "/api/status",
         "/api/dashboard",
         "/api/keys",
         "/api/admin/audit",
