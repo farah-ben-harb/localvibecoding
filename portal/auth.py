@@ -58,6 +58,8 @@ def admin(user: Annotated[dict, Depends(current)]):
 
 @router.post("/login")
 def login(data: Credentials, request: Request, response: Response):
+    if request.app.state.oidc is not None:
+        raise HTTPException(403, "Authentification OIDC requise.")
     store = request.app.state.store
     if not store.allow("login", 10):
         raise HTTPException(429, "Trop de tentatives. Réessayez dans une minute.")
@@ -69,14 +71,20 @@ def login(data: Credentials, request: Request, response: Response):
         with store.transaction() as db:
             audit(db, None, "Connexion refusée")
         raise HTTPException(401, "Identifiants invalides.")
+    with store.transaction() as db:
+        return establish(db, request, response, row["id"], DURATION)
+
+
+def establish(db, request, response, owner, duration):
     token, csrf = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
     now = int(time.time())
-    with store.transaction() as db:
-        db.execute("DELETE FROM sessions WHERE expires<=? OR digest=?", (now, digest(request.cookies.get(COOKIE, ""))))
-        db.execute("INSERT INTO sessions VALUES (?,?,?,?)", (digest(token), row["id"], csrf, now + DURATION))
-        audit(db, row["id"], "Connexion")
-        user = db.execute(USER_QUERY + " WHERE u.id=?", (row["id"],)).fetchone()
-    response.set_cookie(COOKIE, token, max_age=DURATION, httponly=True, samesite="strict",
+    user = db.execute(USER_QUERY + " WHERE u.id=? AND enabled=1", (owner,)).fetchone()
+    if not user or duration <= 0:
+        raise HTTPException(401, "Session refusée.")
+    db.execute("DELETE FROM sessions WHERE expires<=? OR digest=?", (now, digest(request.cookies.get(COOKIE, ""))))
+    db.execute("INSERT INTO sessions VALUES (?,?,?,?)", (digest(token), owner, csrf, now + duration))
+    audit(db, owner, "Connexion")
+    response.set_cookie(COOKIE, token, max_age=duration, httponly=True, samesite="strict",
                         secure=request.app.state.secure)
     return {"user": user_data(user), "csrf": csrf}
 

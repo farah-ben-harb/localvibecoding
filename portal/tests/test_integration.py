@@ -172,6 +172,15 @@ class IntegrationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             create_app(self.store, gateway=LiteLLMClient(self.credential))
 
+    def test_admin_disables_and_revokes_litellm_key(self):
+        admin, _ = self.login("admin")
+        key = self.post().json()
+        path = f"/api/admin/users/{self.owner}/disable"
+        self.assertEqual(self.post(path, admin).status_code, 200)
+        self.assertFalse(self.gateway.lookup(self.owner, key["alias"]))
+        self.assertEqual(self.client.get("/api/session").status_code, 401)
+        self.assertEqual(self.post().status_code, 401)
+
     def test_one_key_for_both_agents_and_student_isolation(self):
         result = self.post()
         self.assertEqual(result.status_code, 200)

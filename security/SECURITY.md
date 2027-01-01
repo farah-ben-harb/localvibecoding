@@ -96,3 +96,5 @@ La [phase 11 quater](../docs/portal-e2e-validation.md) impose une admission loca
 La [qualification CPU](../docs/portal-e2e-ubuntu.md) utilise des binaires vérifiés et un seul manifeste Ollama. Le réseau de la recette se limite à la boucle locale. Le lanceur enlève les capacités effectives, reconstruit l’environnement sans identifiants externes et contrôle la présence du serveur privé OpenCode. Les tests de refus couvrent les destinations administratives, les appels directs au moteur et les interfaces externes.
 
 Le [profil HTTPS](../docs/portal-https.md) limite les flux publics à deux noms DNS sur TCP 443. La clé maître reste dans le canal privé. Les contrôles TLS, RBAC, CSRF, quotas et disponibilité Redis restent obligatoires derrière le proxy.
+
+Le [profil OIDC](../docs/portal-oidc.md) impose une association préalable du sujet et un rôle local. Préserver la distinction entre la session du portail et le cookie d’autorisation éphémère. Vérifier la révocation des clés lors du départ d’un étudiant.

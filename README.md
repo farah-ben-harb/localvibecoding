@@ -90,6 +90,8 @@ The [Windows preflight](docs/portal-e2e-validation.md) documented the local reso
 
 The [HTTPS profile](docs/portal-https.md) defines separate portal and agent origins, private administration and a sandboxed Ubuntu acceptance workflow.
 
+The [OIDC profile](docs/portal-oidc.md) uses Authorization Code with PKCE and local role assignments. The test issuer runs in memory. Institutional SSO requires separate configuration and acceptance.
+
 ## Tests and verification
 
 Run the unit tests from the project root after preparing the locked Python environment.
