@@ -259,9 +259,7 @@ class Trial:
         self.start_proxy()
         admin = self.channels.admin
         if self.edge:
-            from scripts.ubuntu_service import Admin
-
-            admin = Admin(service=self.service, master=self.master, proof=self.proof)
+            admin = self.edge.admin
         self.serve(admin, 4102, self.tls)
         if self.local or self.edge:
             from scripts.portal_runtime import AgentEntrance
