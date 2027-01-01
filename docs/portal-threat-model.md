@@ -51,3 +51,18 @@ La [recette Ubuntu](portal-redis-validation.md) et l’[ADR 0013](adr/0013-porta
 | Fuite de données dans les profils | Répertoire privé temporaire, clé par environnement, sorties analysées en mémoire | Vérifier les traces des clients lors de la recette réelle |
 
 Les variables de proxy et l’observation des connexions ne remplacent pas un filtrage réseau sortant. L’ouverture partagée exige des règles de sortie explicites et une qualification sur la cible.
+
+## Profil institutionnel envisagé
+
+| Frontière | Contrôle | Vérification locale requise |
+| --- | --- | --- |
+| Réseau étudiant | Nginx restreint le nom, les méthodes et les routes. Les backends écoutent en boucle locale. | Vérifier les règles réseau, les comptes locaux, le NAT et IPv6. |
+| Identité | Émetteur HTTPS configuré, signature RS256, nonce, état à usage unique, PKCE et association du sujet. | Vérifier le contrat réel, les droits et la désactivation. |
+| Accès au moteur | Jeton dédié, route locale fixe et absence de repli cloud. | Contrôler les sorties et les appels directs depuis tous les réseaux. |
+| Télémétrie | Statuts et catégories bornés, absence de prompts dans les labels, gestion privée. | Contrôler l'accès Grafana, les journaux et la durée de conservation. |
+| Reprise après incident | Manifestes, volume neuf, AOF et validation explicite du nouveau processus Redis. | Vérifier les copies de confiance, les permissions et la révocation des clés restaurées. |
+| Ressources partagées | Quotas par identité et limite de connexions Nginx. | Vérifier la saturation et les effets d'une adresse IP commune. |
+
+Les [contrôles sur site](esigelec-acceptance.md) complètent les recettes
+isolées. La [qualification CPU](portal-e2e-ubuntu.md) a exercé MCP avec
+Claude Code. L'échec de contenu OpenCode reste consigné.

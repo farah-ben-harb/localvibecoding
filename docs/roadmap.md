@@ -132,22 +132,25 @@
 - [x] Tester le [flux OIDC et la révocation](portal-oidc.md) avec un fournisseur de test. [Issue #32](https://github.com/farah-ben-harb/localvibecoding/issues/32).
 - [ ] Confirmer les paramètres d’identité institutionnels et les habilitations.
 
-
 ## Phase 14 — Supervision du portail
 
 - [x] Tableau Grafana, collecte locale et règles Prometheus. [Supervision du portail](portal-observability.md) · [Issue #33](https://github.com/farah-ben-harb/localvibecoding/issues/33).
-
 
 ## Phase 15 — Déploiement Ubuntu
 
 - [x] Profil hors ligne, unités systemd et restauration sur données fictives. [Déploiement Ubuntu](ubuntu-deployment.md) · [Issue #34](https://github.com/farah-ben-harb/localvibecoding/issues/34).
 
-
 ## Phase 16 — CI et DevSecOps
 
 - [x] Recettes isolées HTTPS, quotas et restauration sur Ubuntu. [CI et DevSecOps](portal-devsecops.md) · [Issue #35](https://github.com/farah-ben-harb/localvibecoding/issues/35).
 
+## Phase 17 — Préparation ESIGELEC
+
+- [x] Dossier de déploiement, recette sur site et campagne à 30 étudiants. [Préparation ESIGELEC](esigelec-readiness.md) · [Issue #36](https://github.com/farah-ben-harb/localvibecoding/issues/36).
+
 ## Qualification des clients et transfert GPU
+
+- [ ] Valider le réseau, le fournisseur d’identité, les GPU et la capacité sur la machine 5 selon le [cahier de recette](esigelec-acceptance.md).
 
 [Issue #25](https://github.com/farah-ben-harb/localvibecoding/issues/25) · [Décision sur les clients](adr/0011-desktop-profiles.md)
 
