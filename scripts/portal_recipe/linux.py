@@ -21,7 +21,11 @@ def check_isolation():
     private_network()
     if (
         os.getenv("RUNNER_ENVIRONMENT") != "github-hosted"
-        or os.getenv("GITHUB_REF") != "refs/heads/feat/portal-litellm-integration"
+        or os.getenv("GITHUB_REF")
+        not in {
+            "refs/heads/feat/portal-litellm-integration",
+            "refs/heads/feat/portal-nginx-hardening",
+        }
         or os.getenv("HOST_NETWORK_ID") == os.readlink("/proc/self/ns/net")
         or not os.getenv("HOST_NETWORK_ID")
         or any(

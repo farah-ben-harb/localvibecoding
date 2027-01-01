@@ -14,7 +14,9 @@ def publish(result, secrets):
     result["run_id"] = int(os.environ["GITHUB_RUN_ID"])
     trace = json.dumps(result, indent=2, ensure_ascii=False)
     lines = [
-        "# Recette E2E CPU du portail"
+        "# Recette HTTPS Nginx"
+        if result.get("mode") == "edge"
+        else "# Recette E2E CPU du portail"
         if result.get("mode") == "e2e"
         else "# Qualification des quotas LiteLLM",
         "",

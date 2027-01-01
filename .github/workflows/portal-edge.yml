@@ -1,0 +1,113 @@
+name: Portal HTTPS qualification
+
+on:
+  push:
+    branches: [feat/portal-nginx-hardening]
+    paths:
+      - .github/workflows/portal-edge.yml
+      - .github/actions/portal-linux/**
+      - scripts/portal_recipe/**
+      - scripts/portal_runtime.py
+      - config/nginx/**
+      - config/portal-litellm.yaml
+      - portal/**
+      - config/requirements-windows.lock
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: portal-edge-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  qualify:
+    if: github.ref == 'refs/heads/feat/portal-nginx-hardening'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      PYTHONUTF8: '1'
+      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+      PRISMA_HIDE_UPDATE_MESSAGE: '1'
+      CHECKPOINT_DISABLE: '1'
+      PRISMA_CLI_QUERY_ENGINE_TYPE: binary
+      PRISMA_CLIENT_ENGINE_TYPE: binary
+      PRISMA_GENERATE_SKIP_AUTOINSTALL: 'true'
+      PRISMA_BINARY_CACHE_DIR: ${{ github.workspace }}/artifacts/prisma
+      npm_config_audit: 'false'
+      npm_config_fund: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.10'
+      - uses: ./.github/actions/portal-linux
+      - name: Extract Ubuntu Nginx without starting a system service
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          mkdir -p nginx-lists/partial
+          printf '%s\n' \
+            'deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://archive.ubuntu.com/ubuntu noble main' \
+            'deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://security.ubuntu.com/ubuntu noble-security main' > nginx.list
+          options=(-o "Dir::State::lists=$PWD/nginx-lists" -o "Dir::Etc::sourcelist=$PWD/nginx.list" -o Dir::Etc::sourceparts=- -o Acquire::Languages=none)
+          apt-get "${options[@]}" update
+          apt-get "${options[@]}" download nginx
+          dpkg-deb -x nginx_*.deb nginx-bin
+          "$RUNNER_TEMP/nginx-bin/usr/sbin/nginx" -v
+      - name: Run isolated HTTPS qualification
+        shell: bash
+        env:
+          TRIAL_REDIS_BINARY: ${{ runner.temp }}/redis-bin/usr/bin/redis-server
+          TRIAL_REDIS_LIBS: ${{ runner.temp }}/redis-bin/usr/lib/x86_64-linux-gnu
+        run: |
+          umask 077
+          printf '127.0.0.1 localhost portail.lab.test agents.lab.test\n' > "$RUNNER_TEMP/hosts"
+          host_network=$(readlink /proc/self/ns/net)
+          sudo -n /usr/bin/unshare --net --pid --fork --mount-proc --kill-child -- \
+            /bin/bash -eu -c '
+              /usr/sbin/ip link set lo up
+              /usr/sbin/sysctl -w net.ipv4.ip_unprivileged_port_start=443
+              /usr/bin/mount --bind "$4/hosts" /etc/hosts
+              /usr/sbin/iptables -A OUTPUT -m owner --uid-owner 65534 -p tcp ! --dport 443 -j REJECT
+              /usr/sbin/iptables -A OUTPUT -m owner --uid-owner 65534 ! -p tcp -j REJECT
+              /usr/sbin/ip6tables -A OUTPUT -m owner --uid-owner 65534 -j REJECT
+              /usr/bin/setpriv --reuid 65534 --regid 65534 --clear-groups --no-new-privs --bounding-set=-all \
+                /usr/bin/python3 -I - < scripts/portal_recipe/student.py &
+              student=$!
+              /usr/bin/setpriv --reuid "$1" --regid "$2" --clear-groups --no-new-privs --bounding-set=-all \
+                /usr/bin/env -i PATH="$3" HOME="$4" RUNNER_TEMP="$4" PYTHONUTF8=1 \
+                GITHUB_ACTIONS=true RUNNER_OS=Linux RUNNER_ENVIRONMENT=github-hosted \
+                GITHUB_REF="$5" GITHUB_SHA="$6" GITHUB_RUN_ID="$7" HOST_NETWORK_ID="$8" \
+                TRIAL_REDIS_BINARY="$9" TRIAL_REDIS_LIBS="${10}" TRIAL_NGINX="$4/nginx-bin/usr/sbin/nginx" \
+                /usr/bin/timeout --signal=TERM --kill-after=90s 600s .venv312/bin/python -m scripts.portal_recipe.trial --edge
+              wait "$student"
+            ' isolated "$(id -u)" "$(id -g)" "$PATH" "$RUNNER_TEMP" "$GITHUB_REF" "$GITHUB_SHA" "$GITHUB_RUN_ID" \
+            "$host_network" "$TRIAL_REDIS_BINARY" "$TRIAL_REDIS_LIBS"
+      - name: Verify cleanup and publish summary
+        if: always()
+        shell: bash
+        run: |
+          if [[ -f "$RUNNER_TEMP/portal-report/report.md" ]]; then
+            cat "$RUNNER_TEMP/portal-report/report.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [[ -x .venv312/bin/python ]]; then
+            .venv312/bin/python - <<'PY'
+          from pathlib import Path
+
+          if any(p.is_dir() for p in Path("artifacts").glob("portal-trial-*")):
+              raise SystemExit("Residual trial directory")
+          PY
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: portal-edge-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/portal-report/report.md
+            ${{ runner.temp }}/portal-report/trace.json
+          if-no-files-found: warn
+          retention-days: 7

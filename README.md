@@ -88,6 +88,8 @@ The [LiteLLM client](docs/portal-litellm-client.md) passed [offline validation](
 
 The [Windows preflight](docs/portal-e2e-validation.md) documented the local resource limits. The [Ubuntu CPU acceptance report](docs/portal-e2e-ubuntu.md) records the real Qwen3 1.7B sessions with Claude Code and OpenCode, the shared key, the quota tests and the remaining response-format observations.
 
+The [HTTPS profile](docs/portal-https.md) defines separate portal and agent origins, private administration and a sandboxed Ubuntu acceptance workflow.
+
 ## Tests and verification
 
 Run the unit tests from the project root after preparing the locked Python environment.

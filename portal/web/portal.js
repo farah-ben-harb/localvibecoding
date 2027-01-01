@@ -68,7 +68,7 @@ async function login() {
   user = csrf = data = selection = null;
   modal.close();
   modal.replaceChildren();
-  const health = await fetch("/health", {cache:"no-store"}).then(response => response.json());
+  const health = await fetch("/api/status", {cache:"no-store"}).then(response => response.json());
   if (!["simulation","litellm"].includes(health.mode)) throw new Error("Mode du portail indisponible.");
   const demo = health.mode === "simulation";
   app.innerHTML = `<div class="login"><aside>${brand}<div><h1>Vos modèles IA, en local.</h1>

@@ -94,7 +94,14 @@ class LiteLLMClient:
     mode = "litellm"
     agent_origin = AGENT_ORIGIN
 
-    def __init__(self, credential: str, *, ca_file: Path | None = None, transport=None):
+    def __init__(self, credential: str, *, ca_file: Path | None = None, transport=None, public_hosts=None):
+        if public_hosts is not None:
+            from .edge import validate_hosts
+
+            portal, agents = public_hosts
+            validate_hosts(portal, agents)
+            self.portal_origin = "https://" + portal
+            self.agent_origin = "https://" + agents
         if not isinstance(credential, str) or not re.fullmatch(
             r"[A-Za-z0-9._~-]{16,512}", credential
         ):

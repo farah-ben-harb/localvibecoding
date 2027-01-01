@@ -118,7 +118,14 @@
 - [x] Vérifier les prérequis locaux et consigner le [diagnostic de suspension](portal-e2e-validation.md).
 - [x] Exécuter les deux agents et Qwen3 1.7B sur le [runner Ubuntu isolé](portal-e2e-ubuntu.md). Vérifier le code, MCP, la consommation, les quotas, la rotation et la révocation.
 - [ ] Confirmer la reproductibilité du contenu OpenCode avec le [protocole machine 5](portal-e2e-machine5.md).
-- [ ] Obtenir la validation de la recette complète avant la phase 12.
+- [x] Validation de la plateforme et de Claude Code CLI comme agent principal. OpenCode reste expérimental.
+
+## Phase 12 — HTTPS et isolation réseau
+
+[Issue #31](https://github.com/farah-ben-harb/localvibecoding/issues/31) · [PR #37](https://github.com/farah-ben-harb/localvibecoding/pull/37) · [Architecture et recette](portal-https.md)
+
+- [x] Préparer deux origines HTTPS sur Nginx et un filtrage explicite.
+- [ ] Valider les paramètres institutionnels et les règles de pare-feu avec le service informatique.
 
 ## Qualification des clients et transfert GPU
 

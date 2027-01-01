@@ -16,6 +16,11 @@ from .cluster import Abort
 
 def make_client(trial, origin, *, tls=False):
     verify = trial.gateway._tls if tls else True
+    if getattr(trial, "edge", None) and origin in (
+        trial.portal_origin,
+        trial.gateway.agent_origin,
+    ):
+        verify = trial.edge.trust
     client = httpx.Client(
         base_url=origin,
         trust_env=False,
@@ -38,8 +43,9 @@ def verify(trial, label, response, expected):
 
 
 def login(trial, name):
-    client = make_client(trial, PORTAL, tls=True)
-    client.headers["origin"] = PORTAL
+    origin = getattr(trial, "portal_origin", PORTAL)
+    client = make_client(trial, origin, tls=True)
+    client.headers["origin"] = origin
     response = verify(
         trial,
         "Session " + name,

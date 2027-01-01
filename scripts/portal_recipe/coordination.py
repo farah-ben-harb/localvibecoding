@@ -189,20 +189,25 @@ class Coordination:
             self.verify_security()
 
     def verify_security(self):
-        with connection(self.ca) as anonymous:
-            try:
-                anonymous.ping()
-            except redis.AuthenticationError:
-                self.trial.record("Redis sans authentification refusé", 1)
-            else:
-                raise Abort("Redis anonyme")
-        with connection(self.ca, secrets.token_urlsafe(24)) as incorrect:
-            try:
-                incorrect.ping()
-            except redis.AuthenticationError:
-                self.trial.record("Redis mauvais mot de passe refusé", 1)
-            else:
-                raise Abort("authentification Redis")
+        for label, credential in (
+            ("sans authentification", None),
+            ("mauvais mot de passe", secrets.token_urlsafe(24)),
+        ):
+            for attempt in range(3):
+                self.trial.guard.check()
+                try:
+                    with connection(self.ca, credential) as client:
+                        client.ping()
+                except redis.AuthenticationError:
+                    self.trial.record("Redis " + label + " refusé", 1)
+                    break
+                except redis.ConnectionError:
+                    if attempt == 2:
+                        raise
+                    self.trial.record("Nouvelle sonde TLS Redis", attempt + 1)
+                    time.sleep(0.25)
+                else:
+                    raise Abort("authentification Redis")
         with socket.create_connection((HOST, PORT), timeout=1) as sock:
             try:
                 ssl.create_default_context().wrap_socket(sock, server_hostname=HOST)
