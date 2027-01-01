@@ -92,6 +92,9 @@ The [HTTPS profile](docs/portal-https.md) defines separate portal and agent orig
 
 The [OIDC profile](docs/portal-oidc.md) uses Authorization Code with PKCE and local role assignments. The test issuer runs in memory. Institutional SSO requires separate configuration and acceptance.
 
+[Déploiement Ubuntu](docs/ubuntu-deployment.md) — Profil hors ligne, unités systemd et restauration sur données fictives.
+
+
 [Supervision du portail](docs/portal-observability.md) — Tableau Grafana, collecte locale et règles Prometheus.
 
 

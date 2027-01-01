@@ -99,4 +99,7 @@ Le [profil HTTPS](../docs/portal-https.md) limite les flux publics à deux noms 
 
 Le [profil OIDC](../docs/portal-oidc.md) impose une association préalable du sujet et un rôle local. Préserver la distinction entre la session du portail et le cookie d’autorisation éphémère. Vérifier la révocation des clés lors du départ d’un étudiant.
 
+Réserver les credentials système aux comptes de service et vérifier les sauvegardes avant toute reprise. [Déploiement Ubuntu](../docs/ubuntu-deployment.md).
+
+
 Limiter l’accès aux métriques et aux événements agrégés au réseau de gestion. [Supervision du portail](../docs/portal-observability.md).
