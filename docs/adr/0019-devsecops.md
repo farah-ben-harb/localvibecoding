@@ -12,3 +12,7 @@ leurs résultats négatifs dans une qualification distincte. Un échec de
 recette bloque la validation du périmètre concerné. Le retour arrière
 consiste à revenir à la dernière version validée de la recette et à
 rejouer les contrôles avant toute fusion.
+
+## État du candidat v1.1.0-rc.1
+
+Trois workflows de qualification isolée et CI générale vérifiés. [PR #41](https://github.com/farah-ben-harb/localvibecoding/pull/41) · [Preuves et limites](../portal-devsecops.md) · [Rapport de synthèse](../esigelec-final-report.md).

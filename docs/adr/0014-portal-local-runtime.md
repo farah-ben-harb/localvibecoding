@@ -21,3 +21,7 @@ Le profil est limité à la boucle locale. La procédure de reprise de l’ADR 0
 ## Qualification du profil sur Ubuntu
 
 Le [rapport de phase 11 quater](../portal-e2e-ubuntu.md) décrit les mesures du runner CPU avec le modèle réel et les deux clients. La recette vérifie le transport des flux, la consommation cumulée et l’isolement réseau avec un seul worker. La qualification de la coordination entre workers conserve son propre fournisseur déterministe. L’ouverture partagée reste une décision distincte.
+
+## État du candidat v1.1.0-rc.1
+
+La recette Ubuntu CPU a qualifié le parcours Claude Code. Les deux contrôles de contenu OpenCode ont échoué au dernier passage. [PR #24](https://github.com/farah-ben-harb/localvibecoding/pull/24) · [Preuves et limites](../portal-e2e-ubuntu.md) · [Rapport de synthèse](../esigelec-final-report.md).

@@ -97,8 +97,8 @@
 - [x] 11.6 Tableaux de bord, administration et audit.
 - [x] 11.7 Tests sur données fictives et intégration des contrôles CI.
 - [x] 11.8 Documentation de la démonstration et protocole de recette.
-- [ ] Après accord, qualifier les API de consommation, les quotas par identité et les clients réels.
-- [ ] Après autorisation institutionnelle, intégrer OIDC et PostgreSQL dédié.
+- [x] Qualifier les API de consommation, les quotas par identité et Claude Code CLI dans la recette Ubuntu. Conserver la réserve OpenCode.
+- [ ] Après autorisation institutionnelle, configurer l’émetteur OIDC et le cluster PostgreSQL dédié à LiteLLM. Valider le stockage SQLite du portail en processus unique.
 
 ## Phase 11 bis — Client LiteLLM
 
@@ -148,6 +148,14 @@
 
 - [x] Dossier de déploiement, recette sur site et campagne à 30 étudiants. [Préparation ESIGELEC](esigelec-readiness.md) · [Issue #36](https://github.com/farah-ben-harb/localvibecoding/issues/36).
 
+## Candidat v1.1.0-rc.1
+
+- [x] Intégrer les sept PR dans l’ordre et vérifier les contrôles de chaque fusion. [Rapport](esigelec-final-report.md).
+- [x] Préparer les [notes du candidat](release-notes-v1.1.0-rc.1.md) et le [dossier institutionnel](esigelec-readiness.md).
+- [ ] Valider la version candidate avant publication.
+- [ ] Confirmer l’inventaire et les autorisations, les certificats, le SSO et l’isolation.
+- [ ] Qualifier le profil vLLM, la reprise et la [campagne à 30 étudiants](esigelec-load.md).
+
 ## Qualification des clients et transfert GPU
 
 - [ ] Valider le réseau, le fournisseur d’identité, les GPU et la capacité sur la machine 5 selon le [cahier de recette](esigelec-acceptance.md).
@@ -155,7 +163,7 @@
 [Issue #25](https://github.com/farah-ben-harb/localvibecoding/issues/25) · [Décision sur les clients](adr/0011-desktop-profiles.md)
 
 - [x] Documenter les [essais Desktop](agents/claude-desktop.md), le chat local et le cycle MCP en lecture seule.
-- [x] Conserver Claude Code CLI comme agent principal, OpenCode comme alternative et Desktop pour le chat.
+- [x] Conserver Claude Code CLI comme agent principal, OpenCode comme alternative expérimentale et Desktop pour le chat.
 - [ ] Reprendre la qualification Code dans un espace fictif, en commençant par une lecture vérifiable.
 - [x] Préparer le [lanceur Linux](../benchmarks/agents/README.md#linux--préparation-hors-ligne) et ses tests hors ligne. [Issue #27](https://github.com/farah-ben-harb/localvibecoding/issues/27).
 - [ ] Qualifier les services et exécuter le [protocole machine 5](machine5-agent-benchmark.md) après réservation et autorisation.

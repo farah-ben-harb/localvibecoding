@@ -38,7 +38,7 @@ Les identifiants regroupent les exigences formulées au fil des phases. La lectu
 | NF10 | Contrôler la qualité | GitHub Actions | Tests Windows et portables, rapports et contrôles de syntaxe | Lancer Lab CI sur la branche et la PR | [Workflow](../.github/workflows/ci.yml) | Hébergé. Services simulés. |
 | NF11 | Verrouiller et auditer les dépendances | uv, pip-audit | Empreintes vérifiées, paquets compatibles, aucun avis actif connu | Installer le profil 3.12 et auditer les verrous | [Recette](final-validation.md) | Réel. Le profil 3.10 est historique. |
 | NF12 | Limiter l’exposition des données | Supervision | Labels bornés, accès anonyme désactivé et rétention courte | Contrôler les métadonnées et le paramétrage | [Phase 8](phase8-validation.md) | Réel. Expiration après trois jours non observée. |
-| NF13 | Préparer la qualification GPU | Guide Ubuntu | Protocole à 1, 5, 10, 20 et 30 utilisateurs | Revue des étapes et critères | [Guide](gpu-deployment-guide.md) | Documenté. Exécution distante en attente. |
+| NF13 | Préparer la qualification GPU | Guide Ubuntu | [Protocole à 1, 5, 10, 15, 20, 25 et 30 utilisateurs](esigelec-load.md) | Revue des étapes et critères | [Guide](gpu-deployment-guide.md) | Documenté. Exécution distante en attente. |
 
 ## Exigences proposées à confirmer
 

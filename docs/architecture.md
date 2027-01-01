@@ -102,6 +102,8 @@ Le [générateur](../benchmarks/load/load_runner.py) crée une tâche asynchrone
 
 ## Architecture cible sur serveur GPU
 
+Le [rapport de préparation](esigelec-final-report.md) précise les preuves de la version candidate. Le profil de qualification retenu utilise SQLite pour le portail à processus unique, PostgreSQL pour LiteLLM et Redis pour la coordination. La cible vLLM exige encore une validation matérielle.
+
 Le [profil institutionnel](esigelec-architecture.md) précise les frontières HTTPS, les rôles, la coordination et les flux de la machine 5. Les schémas ci-dessous conservent le plan GPU historique.
 
 Le [guide de transfert](gpu-deployment-guide.md) propose vLLM sous Ubuntu, avec une ou deux cartes selon le modèle. La qualification du serveur et les objectifs à 30 utilisateurs restent à confirmer.

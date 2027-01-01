@@ -2,6 +2,15 @@
 
 Statut proposé. La [démonstration Ubuntu](portal-guide.md) utilise SQLite en boucle locale. Le déploiement partagé nécessite une validation de la propriétaire et de l’ESIGELEC.
 
+## Profil de qualification retenu
+
+Le [guide Ubuntu](ubuntu-deployment.md) et l’[ADR 0018](adr/0018-ubuntu-deployment.md)
+définissent le profil du candidat. Il conserve SQLite pour le portail avec un
+seul processus FastAPI. PostgreSQL est dédié à LiteLLM. La migration du
+portail vers PostgreSQL décrite ci-dessous est une évolution pour le
+déploiement partagé avec plusieurs processus. Elle demande une recette
+spécifique avant toute extension.
+
 ## Déploiement partagé
 
 1. Créer un compte de service dédié sans accès au répertoire de la session Windows. Installer le verrou Python du portail dans un environnement isolé. Vérifier la compatibilité des dépendances sur l’architecture cible.

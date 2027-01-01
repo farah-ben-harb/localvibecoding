@@ -17,3 +17,7 @@ Conserver le profil Chat actif sur 4001. Réserver le profil Code sur 4002 aux q
 La route de compatibilité Desktop exige une traduction explicite de l’identifiant et un contrôle du modèle réellement facturé. Le cycle MCP a réussi avec un schéma épinglé et une approbation manuelle. Deux réponses JSON sans appel structuré ont échoué au contrôle de lecture. La promotion du profil Code exige une nouvelle qualification des lectures, écritures et tests en espace fictif, avec preuves indépendantes.
 
 Les adaptateurs et les clés restent locaux. Le serveur MCP conserve son [transport stdio](0005-mcp-stdio.md). Les campagnes GPU suivent le [plan de qualification](../gpu-qualification-plan.md) et publient leurs mesures séparément.
+
+## État du candidat v1.1.0-rc.1
+
+Claude Code CLI reste principal. OpenCode est expérimental dans le parcours du portail. [PR #26](https://github.com/farah-ben-harb/localvibecoding/pull/26) · [Preuves et limites](../portal-e2e-ubuntu.md) · [Rapport de synthèse](../esigelec-final-report.md).

@@ -13,3 +13,7 @@ Un hôte unique partagerait l’origine des sessions et des clients. Un routage 
 ## Conséquences
 
 La configuration publique des assistants vient d’un couple de noms administrés. Le navigateur ne choisit pas la destination. Le canal FastAPI est vérifié par TLS, le relais agents reste sur la boucle locale. Il faut segmenter aussi les processus locaux, contrôler les accès entrants et minimiser les sorties. La recette vérifie une politique locale par UID. La zone DNS, le certificat institutionnel et les règles réseau de l’école restent à approuver.
+
+## État du candidat v1.1.0-rc.1
+
+Entrée HTTPS qualifiée dans le réseau de test. L’adresse et la chaîne TLS institutionnelles restent à valider. [PR #37](https://github.com/farah-ben-harb/localvibecoding/pull/37) · [Preuves et limites](../portal-https.md) · [Rapport de synthèse](../esigelec-final-report.md).
