@@ -1,0 +1,13 @@
+{
+  "portal": "portail.lab.test",
+  "agents": "agents.lab.test",
+  "bind": "127.0.0.1",
+  "management": "127.0.0.1/32",
+  "alias": "local-qwen-1.7b",
+  "model": "/srv/localvibe/models/qwen",
+  "quantization": "auto",
+  "gpus": [0],
+  "memory_fraction": 0.8,
+  "context": 4096,
+  "oidc": null
+}

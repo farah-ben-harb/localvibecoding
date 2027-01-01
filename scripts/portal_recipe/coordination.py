@@ -116,7 +116,7 @@ class Coordination:
             "SSL_CERT_FILE": str(self.ca),
         }
 
-    def start(self, *, recover=False):
+    def start(self, *, recover=False, activate=True):
         self.trial.guard.check()
         if self.server is not None:
             raise Abort("Redis déjà lancé")
@@ -158,9 +158,9 @@ class Coordination:
                 time.sleep(0.1)
         else:
             raise Abort("connexion Redis")
-        if not recover:
+        if not recover and activate:
             self.client.set(MARKER, self.marker, nx=True)
-        if self.client.get(MARKER) != self.marker.encode():
+        if (recover or activate) and self.client.get(MARKER) != self.marker.encode():
             raise Abort("marqueur Redis absent")
         info = self.client.info("persistence")
         if info["aof_enabled"] != 1 or info["aof_last_write_status"] != "ok":
@@ -181,6 +181,8 @@ class Coordination:
             if probe(self.client, self.marker):
                 raise Abort("activation prématurée")
             self.trial.record("Ancienne autorisation de reprise rejetée", 1)
+        if not activate:
+            return
         self.client.set(READY, self.client.info("server")["run_id"])
         if not probe(self.client, self.marker):
             raise Abort("coordination indisponible")

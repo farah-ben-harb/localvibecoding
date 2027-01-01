@@ -137,6 +137,11 @@
 
 - [x] Tableau Grafana, collecte locale et règles Prometheus. [Supervision du portail](portal-observability.md) · [Issue #33](https://github.com/farah-ben-harb/localvibecoding/issues/33).
 
+
+## Phase 15 — Déploiement Ubuntu
+
+- [x] Profil hors ligne, unités systemd et restauration sur données fictives. [Déploiement Ubuntu](ubuntu-deployment.md) · [Issue #34](https://github.com/farah-ben-harb/localvibecoding/issues/34).
+
 ## Qualification des clients et transfert GPU
 
 [Issue #25](https://github.com/farah-ben-harb/localvibecoding/issues/25) · [Décision sur les clients](adr/0011-desktop-profiles.md)

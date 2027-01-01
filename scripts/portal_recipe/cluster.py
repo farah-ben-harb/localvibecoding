@@ -254,11 +254,12 @@ class Cluster:
         )
         self.started = False
 
-    def setup(self):
+    def setup(self, *, recovery=False):
         initialize(self.data, self.env, self.guard, self.admin)
+        restore = "host portal_restore trial_app 127.0.0.1/32 scram-sha-256\n" if recovery else ""
         (self.data / "pg_hba.conf").write_text(
             "host postgres trial_admin 127.0.0.1/32 scram-sha-256\n"
-            "host portal_trial trial_app 127.0.0.1/32 scram-sha-256\n",
+            "host portal_trial trial_app 127.0.0.1/32 scram-sha-256\n" + restore,
             encoding="ascii",
         )
         with (self.data / "postgresql.conf").open("a", encoding="ascii") as config:
@@ -300,14 +301,14 @@ log_parameter_max_length_on_error = 0
             "pg_ctl start",
         )
 
-    def connect(self, admin=False):
+    def connect(self, admin=False, *, restored=False):
         import psycopg
 
         self.guard.check()
         return psycopg.connect(
             host="127.0.0.1",
             port=55433,
-            dbname="postgres" if admin else "portal_trial",
+            dbname="postgres" if admin else "portal_restore" if restored else "portal_trial",
             user="trial_admin" if admin else "trial_app",
             password=self.admin if admin else self.password,
             connect_timeout=3,
