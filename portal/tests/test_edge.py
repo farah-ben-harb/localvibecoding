@@ -1,10 +1,18 @@
+import re
 import unittest
 
-from portal.edge import AGENT_ROUTES, render, validate_hosts
+from portal.edge import AGENT_ROUTES, PORTAL_ROUTES, render, routes, validate_hosts
 from portal.litellm import LiteLLMClient
 
 
 class EdgeTests(unittest.TestCase):
+    def test_dynamic_routes(self):
+        patterns = re.findall(r'"~([^"]+)" 1;', routes("portal", PORTAL_ROUTES))
+        for action in ("rotate", "revoke", "reconcile"):
+            uri = "POST:/api/keys/portal-" + "a" * 32 + "/" + action
+            self.assertTrue(any(re.fullmatch(pattern, uri) for pattern in patterns))
+            self.assertFalse(any(re.fullmatch(pattern, uri + "/") for pattern in patterns))
+
     def test_strict_origins(self):
         names = ("portal.example.test", "agents.example.test")
         client = LiteLLMClient("a" * 24, public_hosts=names)

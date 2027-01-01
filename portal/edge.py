@@ -29,7 +29,9 @@ PORTAL_ROUTES = {
         "/api/wizard/configure",
         "/api/admin/users",
         f"/api/admin/users/{UID}/sync",
-        f"/api/keys/{ALIAS}/(?:rotate|revoke|reconcile)",
+        f"/api/keys/{ALIAS}/rotate",
+        f"/api/keys/{ALIAS}/revoke",
+        f"/api/keys/{ALIAS}/reconcile",
     ),
     "PUT": ("/api/admin/profile", f"/api/admin/users/{UID}"),
 }
