@@ -15,6 +15,7 @@ from starlette.requests import Request
 from starlette.responses import Response
 
 from portal.litellm import ROUTES
+from portal.store import MODELS
 from scripts.agent_protocol import CHAT, MESSAGES, prepare
 
 PROFILE = Path(__file__).resolve().parents[1] / "config/portal-litellm.yaml"
@@ -164,7 +165,10 @@ def coordinated_worker(app, proof):
 class AgentEntrance:
     """Relais de boucle locale. Reconstruit les requêtes à partir du contrat des agents."""
 
-    def __init__(self, proof, *, guard=None, blocked=()):
+    def __init__(self, proof, *, guard=None, blocked=(), model=MODEL):
+        if model not in MODELS:
+            raise ValueError("Alias interdit")
+        self.model = model
         self.proof = proof
         self.guard = guard
         self.blocked = blocked
@@ -228,7 +232,7 @@ class AgentEntrance:
                     return await Response(status_code=413)(scope, receive, send)
                 body.extend(chunk)
             try:
-                options["json"] = prepare(body, path, {MODEL})
+                options["json"] = prepare(body, path, {self.model})
                 if self.guard:
                     options["json"]["temperature"] = 0
                     if path == CHAT and options["json"].get("stream"):
@@ -278,7 +282,7 @@ class AgentEntrance:
                             len(body),
                             known,
                             len(data) if isinstance(data, dict) else None,
-                            isinstance(data, dict) and data.get("model") == MODEL,
+                            isinstance(data, dict) and data.get("model") == self.model,
                         ]
                     )
                 return await Response(status_code=400)(scope, receive, send)
@@ -341,6 +345,27 @@ class AgentEntrance:
                 await send({"type": "http.response.body", "body": b""})
 
 
+def vllm_route(alias):
+    if alias not in MODELS:
+        raise ValueError("Alias interdit")
+    return {
+        "model_name": alias,
+        "litellm_params": {
+            "model": "openai/" + alias,
+            "api_base": "http://127.0.0.1:8000/v1",
+            "api_key": "os.environ/PORTAL_ENGINE_TOKEN",
+        },
+    }
+
+
+def vllm_profile(path, alias):
+    config = check_profile(path)
+    expected = check_profile(PROFILE)
+    expected["model_list"] = [vllm_route(alias)]
+    if config != expected or not os.environ.get("PORTAL_ENGINE_TOKEN"):
+        raise ValueError("Profil vLLM non autorisé")
+
+
 def local_profile():
     config = check_profile(PROFILE)
     if config["model_list"] != [
@@ -363,7 +388,7 @@ def local_profile():
     return config
 
 
-def run():
+def run(*, vllm=None):
     import uvicorn
 
     proof = os.environ.pop("PORTAL_CHANNEL")
@@ -372,7 +397,7 @@ def run():
     if sys.argv[1] == "agents":
         if "LITELLM_MASTER_KEY" in os.environ:
             raise ValueError("Clé maître interdite dans le canal agents")
-        entrance = AgentEntrance(proof, blocked=(proof,))
+        entrance = AgentEntrance(proof, blocked=(proof,), model=vllm or MODEL)
         from contextlib import nullcontext
 
         metrics_server = nullcontext()
@@ -396,16 +421,22 @@ def run():
                 ws="none",
             )
         return
-    os.environ["CONFIG_FILE_PATH"] = str(PROFILE)
-    local_profile()
+    if vllm:
+        vllm_profile(Path(os.environ["CONFIG_FILE_PATH"]), vllm)
+    else:
+        os.environ["CONFIG_FILE_PATH"] = str(PROFILE)
+        local_profile()
     db = urlsplit(os.environ["DATABASE_URL"])
+    username, database = (
+        ("portal_app", "/portal") if vllm else ("trial_app", "/portal_trial")
+    )
     if (
         db.scheme != "postgresql"
-        or db.username != "trial_app"
+        or db.username != username
         or not db.password
         or db.hostname != HOST
         or db.port != 55433
-        or db.path != "/portal_trial"
+        or db.path != database
         or db.query not in ("", "connection_limit=3")
         or db.fragment
     ):

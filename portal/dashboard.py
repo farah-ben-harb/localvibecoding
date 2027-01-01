@@ -40,7 +40,7 @@ class NewStudent(Credentials):
 def create_student(data: NewStudent, request: Request, actor: Annotated[dict, Depends(admin)]):
     try:
         with request.app.state.store.transaction() as db:
-            uid = add_user(db, data.login, data.name, "student", data.password, MODELS[:1])
+            uid = add_user(db, data.login, data.name, "student", data.password, request.app.state.models[:1])
             audit(db, actor["id"], "Compte créé", uid)
     except sqlite3.IntegrityError:
         raise HTTPException(409, "Identifiant déjà utilisé.") from None
@@ -50,6 +50,8 @@ def create_student(data: NewStudent, request: Request, actor: Annotated[dict, De
 @router.put("/admin/users/{uid}")
 def update(uid: str, data: Settings, request: Request, actor: Annotated[dict, Depends(admin)]):
     models = data.checked_models()
+    if not set(data.models) <= set(request.app.state.models):
+        raise HTTPException(422, "Modèle hors profil.")
     with request.app.state.store.transaction() as db:
         row = db.execute("SELECT * FROM users WHERE id=? AND role='student'", (uid,)).fetchone()
         if not row:

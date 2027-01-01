@@ -12,7 +12,7 @@ from .litellm import LiteLLMClient
 ORIGIN = "http://127.0.0.1:8765"
 
 
-def create_app(store, origin=ORIGIN, gateway=None, *, oidc=None):
+def create_app(store, origin=ORIGIN, gateway=None, *, oidc=None, engine=None):
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     if gateway is not None and not isinstance(gateway, (LiteLLMClient, SimulatedGateway)):
         raise ValueError("Passerelle inconnue.")
@@ -28,6 +28,8 @@ def create_app(store, origin=ORIGIN, gateway=None, *, oidc=None):
     app.state.gateway = SimulatedGateway(store) if gateway is None else gateway
     app.state.secure = origin.startswith("https://")
     app.state.oidc = oidc
+    app.state.engine = engine
+    app.state.models = (engine["alias"],) if engine else catalog.MODELS
     if oidc is not None:
         from . import oidc as sso
 
