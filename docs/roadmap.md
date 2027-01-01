@@ -142,6 +142,11 @@
 
 - [x] Profil hors ligne, unités systemd et restauration sur données fictives. [Déploiement Ubuntu](ubuntu-deployment.md) · [Issue #34](https://github.com/farah-ben-harb/localvibecoding/issues/34).
 
+
+## Phase 16 — CI et DevSecOps
+
+- [x] Recettes isolées HTTPS, quotas et restauration sur Ubuntu. [CI et DevSecOps](portal-devsecops.md) · [Issue #35](https://github.com/farah-ben-harb/localvibecoding/issues/35).
+
 ## Qualification des clients et transfert GPU
 
 [Issue #25](https://github.com/farah-ben-harb/localvibecoding/issues/25) · [Décision sur les clients](adr/0011-desktop-profiles.md)
