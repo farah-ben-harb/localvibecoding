@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 
 import httpx
+import psutil
 import yaml
 
 from portal.app import create_app
@@ -287,7 +288,9 @@ class Trial:
             expected.add(11436)
         if self.edge:
             expected.add(443)
-            if ("127.0.0.1", 443, self.edge.process.pid) not in observed:
+            master = psutil.Process(self.edge.process.pid)
+            owners = {master.pid, *(child.pid for child in master.children())}
+            if not any(port == 443 and pid in owners for _, port, pid in observed):
                 raise Abort("écoute Nginx")
         if self.engine:
             expected.add(11434)
