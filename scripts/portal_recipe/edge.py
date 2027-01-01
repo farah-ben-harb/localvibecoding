@@ -92,7 +92,10 @@ class Edge:
             "stderr": subprocess.DEVNULL,
         }
         result = subprocess.run(
-            [*args, "-t"], check=False, timeout=8, **{**options, "stderr": subprocess.PIPE}
+            [*args, "-t"],
+            check=False,
+            timeout=8,
+            **{**options, "stderr": subprocess.PIPE},
         )
         if result.returncode:
             for marker in (
@@ -236,6 +239,13 @@ def exercise(trial):
     policy = {"enabled": True, "models": [MODEL], "quota": {"rpm": 2, "tpm": 2048}}
     verify(trial, "Profil", admin.put(path, json=policy), (200,))
     verify(trial, "Synchronisation", admin.post(path + "/sync", json={}), (200,))
+    verify(
+        trial,
+        "Session invalidée après modification des droits",
+        student.get("/api/session"),
+        (401,),
+    )
+    student = login(trial, "alpha")
     key = issue(trial, student, "Création HTTPS")
     for agent in ("claude", "opencode"):
         wizard(trial, student, key, agent)
