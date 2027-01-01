@@ -3,7 +3,7 @@
 import sqlite3
 
 from scripts.portal_runtime import probe
-from scripts.ubuntu_ops import restore, snapshot
+from scripts.ubuntu_ops import authorize, restore, snapshot
 
 from .cluster import Abort
 
@@ -20,7 +20,9 @@ def exercise(trial):
         db.execute("REVOKE ALL ON DATABASE portal_restore FROM PUBLIC")
     trial.store.initialize("litellm")
     redis = trial.coordination
-    redis.start()
+    redis.start(activate=False)
+    marker = redis.root / "initialized"
+    authorize(redis.client, redis.marker, marker, expected=None)
     redis.client.set("test:counter", 5)
     redis.expected_entries = redis.client.dbsize()
     redis.stop()
@@ -55,7 +57,19 @@ def exercise(trial):
         if db.execute("SELECT mode FROM portal_mode").fetchone() != ("litellm",):
             raise Abort("Mode portail divergent")
     trial.record("État du portail restauré", 1)
-    redis.start(recover=True)
+    redis.start(recover=True, activate=False)
+    try:
+        authorize(
+            redis.client, redis.marker, marker, expected=redis.expected_entries + 1
+        )
+    except ValueError:
+        trial.record("Reprise avec nombre incorrect refusée", 1)
+    else:
+        raise Abort("Reprise injustifiée")
+    if probe(redis.client, redis.marker):
+        raise Abort("Coordination active avant contrôle")
+    authorize(redis.client, redis.marker, marker, expected=redis.expected_entries)
+    trial.record("Reprise après contrôle du stockage", 1)
     if redis.client.get("test:counter") != b"5" or not probe(
         redis.client, redis.marker
     ):

@@ -101,31 +101,46 @@ def migrate():
     )
 
 
-def first_admission():
-    """Uniquement à la création du volume, avant le premier worker."""
+def admit(*, expected=None):
+    """Autorisation explicite, uniquement après contrôle du journal et des compteurs."""
     marker = secret("marker")
     with portal_runtime.connection(
         credential("redis-ca.crt"), secret("redis-password")
     ) as client:
-        info = client.info("persistence")
-        if (
-            client.dbsize()
-            or info["aof_enabled"] != 1
-            or info["aof_last_write_status"] != "ok"
-            or client.info("memory")["maxmemory_policy"] != "noeviction"
-        ):
-            raise ValueError("Redis non vierge ou non conforme")
-        with client.pipeline() as transaction:
-            transaction.watch(portal_runtime.MARKER, portal_runtime.READY)
-            run_id = client.info("server")["run_id"]
+        authorize(client, marker, DATA / "redis/initialized", expected=expected)
+
+
+def authorize(client, marker, initialized, *, expected):
+    info = client.info("persistence")
+    if (
+        info["aof_enabled"] != 1
+        or info["aof_last_write_status"] != "ok"
+        or client.info("memory")["maxmemory_policy"] != "noeviction"
+    ):
+        raise ValueError("Redis non conforme")
+    with client.pipeline() as transaction:
+        transaction.watch(portal_runtime.MARKER, portal_runtime.READY)
+        run_id = client.info("server")["run_id"]
+        if expected is None:
             if client.dbsize():
-                raise ValueError("Initialisation concurrente")
-            transaction.multi()
+                raise ValueError("Base Redis occupée")
+            initialized.touch(exist_ok=False)
+        elif (
+            expected < 2
+            or not initialized.is_file()
+            or client.dbsize() != expected
+            or client.get(portal_runtime.MARKER) != marker.encode()
+            or not client.get(portal_runtime.READY)
+            or client.info("errorstats").get("errorstat_NOPERM")
+        ):
+            raise ValueError("Relecture à vérifier")
+        transaction.multi()
+        if expected is None:
             transaction.set(portal_runtime.MARKER, marker)
-            transaction.set(portal_runtime.READY, run_id)
-            transaction.execute()
-        if not portal_runtime.probe(client, marker):
-            raise ValueError("Coordination inactive")
+        transaction.set(portal_runtime.READY, run_id)
+        transaction.execute()
+    if not portal_runtime.probe(client, marker):
+        raise ValueError("Coordination inactive")
 
 
 def pg_archive(
@@ -248,16 +263,29 @@ def main():
             "create-pg",
             "migrate",
             "first-admission",
+            "resume",
             "backup",
             "restore",
             "health",
         ],
     )
     parser.add_argument("--archive", type=Path)
+    parser.add_argument("--expected-entries", type=int)
     args = parser.parse_args()
     if sys.platform != "linux" or not os.getenv("CREDENTIALS_DIRECTORY"):
         raise ValueError("Contexte protégé requis")
-    if args.action == "health":
+    if args.action in ("first-admission", "resume"):
+        if (args.action == "resume") != (args.expected_entries is not None):
+            raise ValueError(
+                "Nombre de références vérifiées requis pour la reprise"
+            )
+        if any(
+            subprocess_status(unit) != "inactive"
+            for unit in ("worker", "agents", "nginx")
+        ):
+            raise ValueError("Admission en maintenance uniquement")
+        admit(expected=args.expected_entries)
+    elif args.action == "health":
         if not health():
             raise ValueError("Contrôle de santé")
     elif args.action in ("backup", "restore"):
@@ -283,7 +311,6 @@ def main():
             "init-pg": init_pg,
             "create-pg": create_pg,
             "migrate": migrate,
-            "first-admission": first_admission,
         }[args.action]()
 
 
