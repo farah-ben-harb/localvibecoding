@@ -1,0 +1,37 @@
+# Profil local du portail. Les valeurs sensibles sont injectées dans le processus du worker.
+model_list:
+  - model_name: local-qwen-1.7b
+    litellm_params:
+      model: ollama_chat/qwen3:1.7b
+      api_base: http://127.0.0.1:11434
+      num_ctx: 4096
+      reasoning_effort: none
+      keep_alive: 0
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  background_health_checks: false
+  disable_spend_logs: false
+  disable_error_logs: true
+  store_model_in_db: false
+  proxy_batch_write_at: 4
+  fail_closed_rate_limit_enforcement: true
+  coordination_redis:
+    host: 127.0.0.1
+    port: 46379
+    username: coordination
+    password: os.environ/PORTAL_REDIS_PASSWORD
+    ssl: true
+    ssl_cert_reqs: required
+    ssl_check_hostname: true
+    ssl_ca_certs: os.environ/PORTAL_REDIS_CA
+    socket_connect_timeout: 0.5
+    socket_timeout: 0.7
+
+litellm_settings:
+  telemetry: false
+  turn_off_message_logging: true
+  redact_user_api_key_info: true
+  require_auth_for_metrics_endpoint: true
+  num_retries: 0
+  request_timeout: 90

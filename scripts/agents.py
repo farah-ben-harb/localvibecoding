@@ -3,19 +3,20 @@ import argparse
 import ctypes
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import time
 import uuid
+from pathlib import Path
+
 import psutil
 
 if __package__:
-    from .vault import ROOT, STATE, read
     from .agent_checks import check
+    from .vault import ROOT, STATE, read
 else:
-    from vault import ROOT, STATE, read
     from agent_checks import check
+    from vault import ROOT, STATE, read
 
 SCENARIOS = ROOT / "benchmarks/agents"
 CONFIG = ROOT / "config/agents"
@@ -68,7 +69,7 @@ def command(profile, work, env, prompt, *, key=None, model=None, executable=None
             "--model", model, "--max-turns", "2", "--", prompt]
 
 
-def execute(args, work, env, timeout=90, github_child=None):
+def execute(args, work, env, timeout=90, github_child=None, *, guard=None):
     """Un Job Windows contient uniquement le client et ses descendants."""
     import win32api
     import win32job
@@ -90,6 +91,8 @@ def execute(args, work, env, timeout=90, github_child=None):
             except subprocess.TimeoutExpired:
                 if time.monotonic() > deadline:
                     reason = "timeout"
+                if guard and guard.low.is_set():
+                    reason = "RAM"
                 if psutil.virtual_memory().available < 1.5 * 1024**3:
                     reason = "RAM"
                 try:
@@ -110,6 +113,8 @@ def execute(args, work, env, timeout=90, github_child=None):
                                     connections.add("externe")
                     except psutil.NoSuchProcess:
                         continue
+                if guard and connections - {4103, 1}:
+                    reason = "route interdite"
                 if "externe" in connections or 11434 in connections or 5432 in connections:
                     reason = "route interdite"
                 if reason:

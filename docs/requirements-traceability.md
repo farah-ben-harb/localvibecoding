@@ -58,7 +58,24 @@ Les objectifs de la [qualification GPU](gpu-deployment-guide.md#recette-à-30-ut
 | SS02 | Sessions, RBAC, CSRF, isolation et limites | [Tests](../portal/tests/test_portal.py) | Simulé, OIDC à autoriser |
 | SS03 | Modèles autorisés et mesures | [Catalogue](../portal/catalog.py), [résultats](../benchmarks/models/results/benchmark_report.md) | Disponibilité simulée, mesures historiques réelles |
 | SS04 | Secret unique, propriété, rotation, doublons et reprise | [Clés](../portal/keys.py), [tests](../portal/tests/test_portal.py) | Simulé |
-| SS05 | Limites cumulées après rotation | [Compteurs](../portal/gateway.py), test_quota_across_renewals | Simulé, qualification LiteLLM requise |
+| SS05 | Limites cumulées après rotation | [Compteurs](../portal/gateway.py), test_quota_across_renewals | Simulation et [qualification Ubuntu](portal-quota-ci.md) après rotation |
 | SS06 | Deux agents, trois systèmes, même clé | [Assistant](../portal/wizard.py), test_both_agents_same_key | Configurations testées, clients réels en attente |
 | SS07 | Activité, gestion des comptes, supervision et audit | [Tableaux de bord](../portal/dashboard.py), test_dashboard_and_admin | Simulé, métriques réelles indisponibles |
 | SS08 | Sécurité, CI, validation et recette | [Rapport](portal-validation.md), [protocole](portal-acceptance.md) | Contrôles locaux, recette réelle soumise à accord |
+
+## Phase 11 bis — Client HTTP privé
+
+| ID | Critère | Preuve | Statut |
+|---|---|---|---|
+| SS09 | Origine fixe, TLS, liste de routes, erreurs expurgées | [Contrats HTTP](../portal/tests/test_litellm.py) | TLS et refus vérifiés en [recette isolée](portal-admin-recipe-report.md) |
+| SS10 | Identité stable, droits, clé unique, rotation, reprise | [Tests d’intégration](../portal/tests/test_integration.py) | Cycle de vie réel, rotation concurrente et réponse perdue |
+| SS11 | Agrégats individuels, pagination et données absentes | [Projection](../portal/activity.py) | Réponses fictives et lecture réelle sans consommation |
+| SS12 | Cumul après rotation et séparation réseau | [Protocole](portal-integration-acceptance.md) | Séparation locale et cumul après rotation vérifiés. [Réinitialisation sans Redis](portal-quota-ci.md) reproduite. |
+
+## Phase 11 ter — Coordination Redis
+
+| ID | Critère | Preuve | Statut |
+|---|---|---|---|
+| SS13 | Quotas par identité et clé sur deux workers, rotation, concurrence | [Qualification Ubuntu](portal-redis-validation.md) | Refus 429 et isolation vérifiés |
+| SS14 | Authentification, TLS, AOF et absence d’éviction | [Configuration](../scripts/portal_recipe/coordination.py) | Contrôles de sécurité et reprise du journal vérifiés |
+| SS15 | Panne Redis, redémarrage des workers, expiration et statistiques | [Scénario](../scripts/portal_recipe/quotas.py) | Refus 503, maintien des 429, retour à 200 et agrégats concordants |

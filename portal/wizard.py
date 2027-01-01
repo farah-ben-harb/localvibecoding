@@ -11,7 +11,6 @@ from .keys import active
 from .store import audit
 
 router = APIRouter(prefix="/api/wizard")
-BASE = "http://127.0.0.1:4000"
 TEMPLATES = Path(__file__).resolve().parents[1] / "config/agents"
 
 
@@ -22,11 +21,11 @@ class Selection(Input):
     shell: Literal["powershell", "linux", "macos"]
 
 
-def configuration(data):
+def configuration(data, base):
     model = data.model
     if data.agent == "claude":
         variables = {
-            "ANTHROPIC_BASE_URL": BASE, "ANTHROPIC_MODEL": model,
+            "ANTHROPIC_BASE_URL": base, "ANTHROPIC_MODEL": model,
             "CLAUDE_CODE_SUBAGENT_MODEL": model, "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
             "DISABLE_TELEMETRY": "1", "DISABLE_AUTOUPDATER": "1", "DISABLE_ERROR_REPORTING": "1",
             "CLAUDE_CODE_MAX_OUTPUT_TOKENS": "256", "MAX_THINKING_TOKENS": "0",
@@ -37,6 +36,7 @@ def configuration(data):
             encoding="utf-8")
     config = json.loads((TEMPLATES / "opencode.json").read_text(encoding="utf-8"))
     provider = config["providers"]["lab"]
+    provider["settings"]["baseURL"] = base + "/v1"
     template = provider["models"]["local-qwen-1.7b"]
     provider["models"] = {model: {**template, "name": model}}
     config["model"] = config["agents"]["lab"]["model"] = "lab/" + model
@@ -45,8 +45,8 @@ def configuration(data):
     return variables, "LAB_OPENCODE_KEY", "opencode.json", json.dumps(config, indent=2, ensure_ascii=False)
 
 
-def commands(data):
-    variables, secret, filename, config = configuration(data)
+def commands(data, base):
+    variables, secret, filename, config = configuration(data, base)
     variables.update({"HTTPS_PROXY": "http://127.0.0.1:1", "HTTP_PROXY": "http://127.0.0.1:1",
                       "NO_PROXY": "127.0.0.1,localhost"})
     if data.shell == "powershell":
@@ -61,7 +61,7 @@ def commands(data):
                   f"(set -C\ncat > {filename} <<'PORTAL_CONFIG'\n{config.rstrip()}\nPORTAL_CONFIG\n)"]
         cleanup = f"unset {secret}"
     return {"commands": "\n".join(lines), "cleanup": cleanup, "filename": filename,
-            "endpoint": BASE if data.agent == "claude" else BASE + "/v1", "variable": secret}
+            "endpoint": base if data.agent == "claude" else base + "/v1", "variable": secret}
 
 
 @router.post("/configure")
@@ -71,7 +71,7 @@ def configure(data: Selection, request: Request, user: Annotated[dict, Depends(s
         if data.model not in user["models"] or data.model not in row["models"].split(","):
             raise HTTPException(403, "Modèle interdit.")
         audit(db, user["id"], "Configuration " + data.agent)
-    return commands(data)
+    return commands(data, request.app.state.gateway.agent_origin)
 
 
 @router.post("/check")
@@ -84,7 +84,8 @@ def check(data: Selection, request: Request, user: Annotated[dict, Depends(stude
     try:
         models = state.gateway.models(user["id"], data.alias)
     except (Unavailable, Uncertain):
-        raise HTTPException(503, "Vérification simulée impossible.") from None
+        raise HTTPException(503, "Vérification de la clé impossible.") from None
     if data.model not in models:
         raise HTTPException(403, "Modèle interdit.")
-    return {"mode": "simulation", "route": "GET /v1/models", "model": data.model}
+    return {"mode": state.mode, "route": "GET /v1/models" if state.mode == "simulation" else "GET /key/list",
+            "model": data.model}

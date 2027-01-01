@@ -162,3 +162,79 @@ Prometheus conserve les séries de supervision sur une courte durée. Les benchm
 ## Phase 11 — Portail en démonstration
 
 Le portail FastAPI utilise la boucle locale sur le port 8765, un stockage SQLite autonome et un simulateur HTTP. L’[ADR 0009](adr/0009-self-service-portal.md) décrit le parcours étudiant et la cible d’intégration. Les clients conserveront leur accès direct à LiteLLM après qualification. Le [guide de déploiement](portal-deployment.md) présente les prérequis du mode partagé.
+
+## Phase 11 bis — Qualification isolée
+
+La [recette administrative](portal-admin-recipe-report.md) utilise des instances temporaires sur la boucle locale. Le [scénario de quotas](portal-quota-validation.md) ajoute sur option deux routes de test et un fournisseur déterministe. Les essais Windows ont été interrompus au seuil mémoire. La [qualification Ubuntu](portal-quota-ci.md) a confirmé le cumul après rotation et détecté la perte des compteurs RPM et TPM au redémarrage du proxy.
+
+## Phase 11 ter — Coordination des quotas sur Ubuntu
+
+Le [rapport de qualification](portal-redis-validation.md) décrit le périmètre de la recette CI. Les deux workers partagent les compteurs d’identité et de clé. Le proxy vérifie la coordination avant de transmettre les demandes de génération. Le journal AOF reste dans le répertoire privé de l’exécution.
+
+```mermaid
+flowchart LR
+    A[Clients HTTP de test] --> I[Entrée agents 4103]
+    S[Portail HTTPS 8766] --> M[Administration HTTPS 4102]
+    M --> W1[LiteLLM 4101]
+    I --> W1
+    I --> W2[LiteLLM 4104]
+    W1 --> R[Redis TLS 46379]
+    W2 --> R
+    R --> J[Journal AOF]
+    W1 --> P[PostgreSQL 55433]
+    W2 --> P
+    W1 --> F[Fournisseur déterministe 11436]
+    W2 --> F
+```
+
+Le [choix d’architecture](adr/0013-portal-redis-coordination.md) encadre la récupération des compteurs et les conditions de réouverture.
+
+## Phase 11 quater — Profil local du portail connecté
+
+Le [profil local](adr/0014-portal-local-runtime.md) partage le contrôle d’admission entre la recette Ubuntu et le worker d’exploitation. L’identité de l’étudiant reste la référence commune pour les quotas, les clés et les statistiques.
+
+```mermaid
+flowchart LR
+    S[Étudiant] --> P[Portail HTTPS 8766]
+    P --> D[(SQLite de recette)]
+    P --> A[Administration privée 4102]
+    C[Claude Code] --> E[Entrée agents 4103]
+    O[OpenCode] --> E
+    A --> W[Worker LiteLLM 4101]
+    E --> W
+    W --> R[(Redis TLS 46379)]
+    W --> B[(PostgreSQL 55433)]
+    W --> Q[Ollama local 11434]
+```
+
+Le [rapport de recette](portal-e2e-validation.md) précise les contrôles exécutés et les étapes encore suspendues.
+
+### Recette Ubuntu isolée
+
+Le [workflow CPU](portal-e2e-ubuntu.md) démarre les services dans un espace réseau distinct, après vérification des binaires et du manifeste. L’étudiant utilise la même clé virtuelle dans deux processus séquentiels. Les profils des agents sont temporaires. Le registre de consommation de LiteLLM est lu via le canal administratif privé du portail.
+
+```mermaid
+sequenceDiagram
+    participant E as Étudiant de recette
+    participant P as Portail
+    participant A as Entrée agents
+    participant L as LiteLLM
+    participant R as Redis TLS
+    participant Q as Ollama
+    E->>P: Connexion et création
+    P->>L: Synchronisation et émission de la clé
+    P-->>E: Secret affiché une fois
+    loop Claude Code puis OpenCode
+        E->>P: Vérification et configuration
+        E->>A: Requête avec la même clé
+        A->>L: Route textuelle autorisée
+        L->>R: Admission par identité
+        L->>Q: Génération locale
+        Q-->>E: Réponse via LiteLLM et l’entrée agents
+    end
+    E->>P: Consultation des statistiques
+    P->>L: Lecture des agrégats PostgreSQL
+    E->>P: Rotation puis révocation
+    E->>A: Vérification des titres invalidés
+    A-->>E: Refus HTTP 401
+```

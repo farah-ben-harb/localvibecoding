@@ -11,9 +11,18 @@ from pydantic import Field
 
 from .auth import Input, current, student
 from .gateway import Unavailable, Uncertain
+from .identities import reserve_sync, synchronize
+from .litellm import MAX_LIFETIME
 from .store import USER_QUERY, audit, user_data
 
-GATEWAY_ERRORS = (Unavailable, Uncertain, OSError, ValueError, sqlite3.Error, httpx.HTTPError)
+GATEWAY_ERRORS = (
+    Unavailable,
+    Uncertain,
+    OSError,
+    ValueError,
+    sqlite3.Error,
+    httpx.HTTPError,
+)
 router = APIRouter(prefix="/api/keys")
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS keys (
@@ -22,6 +31,12 @@ CREATE TABLE IF NOT EXISTS keys (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS one_live_key ON keys(owner)
     WHERE state IN ('creating','active','revoking','uncertain','checking');
+CREATE TABLE IF NOT EXISTS pending_creations (
+    alias TEXT PRIMARY KEY REFERENCES keys(alias)
+);
+CREATE TABLE IF NOT EXISTS identities (
+    owner TEXT PRIMARY KEY REFERENCES users(id), state TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS operations (
     owner TEXT, id TEXT, action TEXT, PRIMARY KEY(owner,id)
 );
@@ -33,7 +48,7 @@ class Operation(Input):
 
 
 class Issue(Operation):
-    days: Literal[1, 7, 30]
+    days: Literal[1, 7, 30] | None = None
 
 
 def initialize(store):
@@ -44,7 +59,10 @@ def initialize(store):
 def recover_after_restart(store):
     """Uniquement au démarrage du processus local, sans autre worker actif."""
     with store.transaction() as db:
-        db.execute("UPDATE keys SET state='uncertain' WHERE state IN ('creating','revoking','checking')")
+        db.execute(
+            "UPDATE keys SET state='uncertain' WHERE state IN ('creating','revoking','checking')"
+        )
+        db.execute("UPDATE identities SET state='uncertain' WHERE state='syncing'")
 
 
 def expire(db):
@@ -106,7 +124,17 @@ def transition(db, alias, expected, state):
         raise HTTPException(409, "État de clé modifié.")
 
 
-def create_pending(db, user, operation, days):
+def lifetime(state, data):
+    if state.mode == "litellm":
+        if data.days is not None:
+            raise HTTPException(422, "La durée de recette est limitée à 15 minutes.")
+        return MAX_LIFETIME
+    if type(data.days) is not int:
+        raise HTTPException(422, "Durée requise.")
+    return data.days * 86400
+
+
+def create_pending(db, user, operation, seconds, mode):
     row = db.execute(
         USER_QUERY + " WHERE u.id=? AND enabled=1 AND u.role='student'", (user["id"],)
     ).fetchone()
@@ -120,12 +148,13 @@ def create_pending(db, user, operation, days):
     user = user_data(row)
     alias = "portal-" + uuid4().hex
     now = int(time.time())
-    expires = now + days * 86400
+    expires = now + seconds
+    reservation = reserve_sync(db, user["id"]) if mode == "litellm" else None
     db.execute(
         "INSERT INTO keys VALUES (?,?,?,?,?,'creating',?)",
         (alias, user["id"], ",".join(user["models"]), now, expires, operation),
     )
-    return alias, user["models"], expires
+    return alias, user, expires, reservation
 
 
 def failure(store, owner, alias, expected, error):
@@ -137,6 +166,8 @@ def failure(store, owner, alias, expected, error):
     )
     with store.transaction() as db:
         transition(db, alias, expected, state)
+        if state == "failed":
+            db.execute("DELETE FROM pending_creations WHERE alias=?", (alias,))
         audit(db, owner, "Échec confirmé" if known else "Vérification requise", owner)
     if not known:
         raise HTTPException(
@@ -148,15 +179,32 @@ def failure(store, owner, alias, expected, error):
 
 
 def issue(state, owner, pending):
-    alias, models, expires = pending
+    alias, user, expires, reservation = pending
+    if reservation is not None:
+        try:
+            synchronize(state, user, reservation)
+        except Uncertain:
+            # Aucun appel de génération n’a été envoyé. L’identité reste bloquée.
+            with state.store.transaction() as db:
+                transition(db, alias, "creating", "failed")
+            raise HTTPException(
+                503, "Identité à vérifier avant toute émission."
+            ) from None
+        with state.store.transaction() as db:
+            db.execute("INSERT INTO pending_creations VALUES (?)", (alias,))
     try:
-        secret = state.gateway.issue(owner, alias, models, expires)
+        if state.mode == "litellm":
+            secret, expires = state.gateway.issue(user, alias, expires)
+        else:
+            secret = state.gateway.issue(owner, alias, user["models"], expires)
         if not isinstance(secret, str) or not secret:
             raise ValueError
     except GATEWAY_ERRORS as error:
         failure(state.store, owner, alias, "creating", error)
     with state.store.transaction() as db:
         transition(db, alias, "creating", "active")
+        db.execute("UPDATE keys SET expires=? WHERE alias=?", (expires, alias))
+        db.execute("DELETE FROM pending_creations WHERE alias=?", (alias,))
         audit(db, owner, "Clé créée", owner)
     return {"alias": alias, "secret": secret, "expires": expires}
 
@@ -173,13 +221,16 @@ def create(data: Issue, request: Request, user: Annotated[dict, Depends(student)
     with state.store.transaction() as db:
         expire(db)
         reserve(db, user["id"], user["id"], data.id, "Demande de création")
-        pending = create_pending(db, user, data.id, data.days)
+        pending = create_pending(db, user, data.id, lifetime(state, data), state.mode)
     return issue(state, user["id"], pending)
 
 
 def revoke(state, user, alias, data, rotate=False):
+    seconds = lifetime(state, data) if rotate else None
     with state.store.transaction() as db:
         row = owned(db, user, alias, admin_allowed=not rotate)
+        if rotate and row["expires"] <= time.time():
+            raise HTTPException(409, "Clé expirée.")
         owner = row["owner"]
         reserve(
             db, user["id"], owner, data.id, "Renouvellement" if rotate else "Révocation"
@@ -192,10 +243,9 @@ def revoke(state, user, alias, data, rotate=False):
     with state.store.transaction() as db:
         transition(db, alias, "revoking", "revoked")
         audit(db, user["id"], "Clé révoquée", owner)
-    if not rotate:
-        return {"ok": True}
-    with state.store.transaction() as db:
-        pending = create_pending(db, user, data.id, data.days)
+        if not rotate:
+            return {"ok": True}
+        pending = create_pending(db, user, data.id, seconds, state.mode)
     return issue(state, owner, pending)
 
 
@@ -225,15 +275,23 @@ def reconcile(
 ):
     state = request.app.state
     with state.store.transaction() as db:
-        owner = owned(db, user, alias, admin_allowed=True)["owner"]
+        row = owned(db, user, alias, admin_allowed=True)
+        owner = row["owner"]
+        pending_creation = db.execute(
+            "SELECT 1 FROM pending_creations WHERE alias=?", (alias,)
+        ).fetchone()
         reserve(db, user["id"], owner, data.id, "Vérification")
         transition(db, alias, "uncertain", "checking")
     try:
         if state.gateway.lookup(owner, alias):
             state.gateway.revoke(owner, alias)
+        elif pending_creation:
+            # Une création tardive reste possible. L’absence seule ne suffit pas.
+            raise Uncertain
     except GATEWAY_ERRORS as error:
         failure(state.store, owner, alias, "checking", error)
     with state.store.transaction() as db:
         transition(db, alias, "checking", "revoked")
+        db.execute("DELETE FROM pending_creations WHERE alias=?", (alias,))
         audit(db, user["id"], "Absence confirmée", owner)
     return {"ok": True}

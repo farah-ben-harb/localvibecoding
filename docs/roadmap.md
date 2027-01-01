@@ -100,6 +100,26 @@
 - [ ] Après accord, qualifier les API de consommation, les quotas par identité et les clients réels.
 - [ ] Après autorisation institutionnelle, intégrer OIDC et PostgreSQL dédié.
 
+## Phase 11 bis — Client LiteLLM
+
+- [x] Valider l’[ADR 0010](adr/0010-portal-litellm-integration.md) et le [protocole isolé](portal-integration-acceptance.md).
+- [x] Implémenter les [contrats HTTP](portal-litellm-client.md) et tester la gestion des identités, des clés et de la consommation hors ligne.
+- [x] Exécuter la [recette administrative isolée sans inférence](portal-admin-recipe-report.md).
+- [x] Exécuter la [qualification des quotas sur Ubuntu](portal-quota-ci.md) et mesurer la perte des compteurs au redémarrage.
+
+## Phase 11 ter — Coordination Redis
+
+- [x] Configurer la [coordination Redis avec TLS et AOF](adr/0013-portal-redis-coordination.md) pour les deux workers de recette.
+- [x] Vérifier la [persistance des quotas sur Ubuntu](portal-redis-validation.md) après arrêt brutal de Redis et redémarrage des workers.
+
+## Phase 11 quater — Portail et agents locaux
+
+- [x] Partager le [contrôle d’admission Redis](adr/0014-portal-local-runtime.md) entre le profil d’exploitation local et la qualification Ubuntu.
+- [x] Vérifier les prérequis locaux et consigner le [diagnostic de suspension](portal-e2e-validation.md).
+- [x] Exécuter les deux agents et Qwen3 1.7B sur le [runner Ubuntu isolé](portal-e2e-ubuntu.md). Vérifier le code, MCP, la consommation, les quotas, la rotation et la révocation.
+- [ ] Confirmer la reproductibilité du contenu OpenCode avec le [protocole machine 5](portal-e2e-machine5.md).
+- [ ] Obtenir la validation de la recette complète avant la phase 12.
+
 ## Qualification des clients et transfert GPU
 
 [Issue #25](https://github.com/farah-ben-harb/localvibecoding/issues/25) · [Décision sur les clients](adr/0011-desktop-profiles.md)

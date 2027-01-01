@@ -77,7 +77,9 @@ Les workflows GitHub Actions utilisent des runners hébergés avec lecture seule
 
 ## Portail Self-Service AI
 
-Le [modèle de menace](../docs/portal-threat-model.md) et le [rapport de validation](../docs/portal-validation.md) couvrent le périmètre simulé. Réserver la base SQLite à un compte local de confiance. Les identités et secrets du laboratoire restent hors du portail. Toute ouverture réseau, intégration SSO ou connexion réelle à LiteLLM nécessite une autorisation distincte.
+Le [modèle de menace](../docs/portal-threat-model.md) et le [rapport de validation](../docs/portal-validation.md) couvrent le périmètre simulé. Réserver la base SQLite à un compte local de confiance. Les identités et secrets du laboratoire restent hors du portail. Toute ouverture réseau, intégration SSO ou connexion au gateway permanent nécessite une autorisation distincte.
+
+Le [protocole isolé](../docs/portal-integration-acceptance.md) limite les essais à la boucle locale. Le [scénario de quotas](../docs/portal-quota-ci.md) exige une option explicite, des secrets éphémères et un fournisseur déterministe. Toute insuffisance de mémoire interrompt la recette. Le cumul après rotation a été vérifié sur Ubuntu. La [qualification Redis](../docs/portal-redis-validation.md) confirme la persistance après redémarrage dans la recette isolée. L’ouverture partagée exige une configuration privée dédiée et les contrôles de la [procédure de récupération](../docs/adr/0013-portal-redis-coordination.md#procédure-de-récupération). Protéger le journal AOF et les sauvegardes comme des données sensibles.
 
 ## Profils Desktop locaux
 
@@ -88,3 +90,7 @@ Limiter Code à un dossier fictif, à un outil autorisé par scénario et au mod
 ## Benchmark Linux
 
 Réserver une pile distincte et un espace réseau limité à la boucle locale. Le [lanceur](../benchmarks/agents/README.md#linux--préparation-hors-ligne) exige un compte sans privilèges et un tube privé pour le provisionnement des clés. Les clients reçoivent uniquement un jeton de relais valable pour la tentative. Vérifier la révocation des clés de test après chaque interruption. L’échantillonnage réseau ne garantit pas la détection des connexions brèves. Restreindre les accès au niveau du système et conserver les résultats hors des dossiers historiques.
+
+La [phase 11 quater](../docs/portal-e2e-validation.md) impose une admission locale après contrôle de la RAM et une surveillance continue du seuil de 4 Gio. Le [profil d’exploitation](../docs/adr/0014-portal-local-runtime.md) exige Redis TLS et bloque les générations en cas de perte de coordination. Les secrets du worker et les profils temporaires des agents restent privés. Vérifier les binaires et le filtrage sortant avant l’exécution réelle.
+
+La [qualification CPU](../docs/portal-e2e-ubuntu.md) utilise des binaires vérifiés et un seul manifeste Ollama. Le réseau de la recette se limite à la boucle locale. Le lanceur enlève les capacités effectives, reconstruit l’environnement sans identifiants externes et contrôle la présence du serveur privé OpenCode. Les tests de refus couvrent les destinations administratives, les appels directs au moteur et les interfaces externes.

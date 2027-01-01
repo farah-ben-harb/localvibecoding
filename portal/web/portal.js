@@ -34,6 +34,8 @@ const app = document.querySelector("#app");
 const modal = document.querySelector("#modal");
 const notice = document.querySelector("#notice");
 let user, csrf, data, models, page, selection, timer, requestNumber = 0;
+const simulated = () => data.mode === "simulation";
+const usageLabel = () => ({simulation:"Données simulées", mock:"Réponses HTTP simulées", litellm:"Données LiteLLM"})[data.source];
 const isAdmin = () => user.role === "admin";
 const active = () => data.keys.find(k => k.state === "active");
 const pending = () => data.keys.find(k => ["uncertain", "creating", "revoking", "checking"].includes(k.state));
@@ -56,25 +58,28 @@ async function api(path, body, method = "POST") {
   const response = await fetch("/api/" + path, options);
   const result = await response.json();
   if (!response.ok) {
-    if (response.status === 401 && path !== "login") login();
+    if (response.status === 401 && path !== "login") await login();
     throw new Error(result.detail || "Service indisponible.");
   }
   return result;
 }
-function login() {
+async function login() {
   requestNumber++;
   user = csrf = data = selection = null;
   modal.close();
   modal.replaceChildren();
+  const health = await fetch("/health", {cache:"no-store"}).then(response => response.json());
+  if (!["simulation","litellm"].includes(health.mode)) throw new Error("Mode du portail indisponible.");
+  const demo = health.mode === "simulation";
   app.innerHTML = `<div class="login"><aside>${brand}<div><h1>Vos modèles IA, en local.</h1>
     <p>Consultez votre consommation, gérez votre clé et configurez vos agents de développement.</p></div>
     <small>LocalVibeCoding AI · ESIGELEC</small></aside>
-    <section><form class="stack" id="login">${brand}<div>${badge("Démonstration locale", "warn")}</div>
-    <div><h1>Connexion</h1><p>Utilisez votre compte de démonstration.</p></div>
+    <section><form class="stack" id="login">${brand}<div>${badge(demo ? "Démonstration locale" : "Accès LiteLLM", "warn")}</div>
+    <div><h1>Connexion</h1><p>${demo ? "Utilisez votre compte de démonstration." : "Utilisez votre compte du portail."}</p></div>
     <label>Identifiant<input name="login" required autocomplete="username" maxlength="40"></label>
     <label>Mot de passe<input name="password" type="password" required autocomplete="current-password" maxlength="128"></label>
     <button class="primary">Se connecter ${icon("arrow")}</button>
-    <small>Les données et la passerelle sont simulées. Le SSO institutionnel est en préparation.</small>
+    <small>${demo ? "Les données et la passerelle sont simulées. " : ""}Le SSO institutionnel est en préparation.</small>
     </form></section></div>`;
 }
 function layout(content) {
@@ -91,8 +96,8 @@ function layout(content) {
     <div class="main"><header class="topbar split"><div class="row">
       <button id="menu" class="plain" aria-label="Menu" data-action="menu">${icon("menu")}</button>
       <small>${isAdmin() ? "Espace administrateur" : "Espace étudiant"}</small>
-      ${badge("Mode simulation", "warn")}</div>
-      <div class="row">${badge('<i class="dot"></i> LiteLLM ' + (data.online ? "simulé" : "indisponible"), data.online ? "" : "warn")}
+      ${badge(simulated() ? "Mode simulation" : data.source === "mock" ? "Mode HTTP simulé" : "Mode LiteLLM", "warn")}</div>
+      <div class="row">${badge('<i class="dot"></i> LiteLLM ' + (data.online === null ? "· état inconnu" : data.online ? "simulé" : "indisponible"), data.online ? "" : "warn")}
       <button class="plain" aria-label="Actualiser" data-action="refresh">${icon("refresh")}</button></div></header>
       <main>${content}</main></div>`;
 }
@@ -114,7 +119,7 @@ function chart() {
   const max = Math.max(1000, Math.ceil(Math.max(...days.map(d => d.input + d.output)) / 1000) * 1000);
   return `<section class="card stack"><div class="split"><h2>Consommation de tokens</h2>
     <div class="legend"><span><i></i>Entrée</span><span><i></i>Sortie</span></div></div>
-    <small>7 derniers jours · UTC · Données simulées</small>
+    <small>7 derniers jours · UTC · ${usageLabel()}</small>
     <div class="chart"><div class="axis">${[1,.75,.5,.25,0].map(v => `<span>${num(max*v)}</span>`).join("")}</div>
     <div class="bars">${days.map(d => {
       const label = new Date(d.day * 86400000).toLocaleDateString("fr-FR", {day:"2-digit",month:"2-digit",timeZone:"UTC"});
@@ -136,6 +141,15 @@ function dashboard() {
   const rows = data.usage;
   const count = state => data.keys.filter(k => k.state === state).length;
   const admin = isAdmin();
+  if (!rows || !rows.length) {
+    return heading(admin ? "Vue d’ensemble" : "Bonjour, " + esc(user.name.split(" ")[0]),
+      rows === null ? "Consommation indisponible" : "Aucune activité enregistrée sur cette période", admin ? button("people","Gérer les utilisateurs","people","primary") :
+        button("wizard","Configurer un agent","arrow","primary")) +
+      `<div class="grid"><section class="card stack"><h2>Clés actives</h2><strong>${count("active")}</strong></section>
+        <section class="card stack"><h2>Limites</h2><p>${admin ? "Profil étudiant" : "Votre compte"} ·
+        ${admin ? data.profile.rpm : user.rpm} requêtes et ${num(admin ? data.profile.tpm : user.tpm)} tokens par minute</p>
+        <small>${data.window ? "Fenêtre de 60 secondes" : "Solde de la fenêtre indisponible"}</small></section></div>`;
+  }
   const totals = `<div class="metrics">
     ${metric("Requêtes", num(sum(rows,"requests")), "request", "", `${sum(rows,"errors")} erreur${sum(rows,"errors") > 1 ? "s" : ""} API`)}
     ${metric("Tokens en entrée", num(sum(rows,"input")), "input", "blue", "Sur 7 jours")}
@@ -147,24 +161,26 @@ function dashboard() {
     <div class="split">Clés actives <strong>${count("active")}</strong></div>
     <div class="split">Expirées / révoquées <strong>${count("expired")} / ${count("revoked")}</strong></div>
     <div class="split">Refus de connexion <strong>${data.denied}</strong></div>
-    <div class="split">Dépassements de quota <strong>${sum(rows,"exceeded")}</strong></div>
+    <div class="split">Dépassements de quota <strong>${simulated() ? sum(rows,"exceeded") : "Indisponible"}</strong></div>
     <div class="divider"><small>Latence, débit et état des services réels</small><p>Indisponibles</p></div>
-    <div class="actions"><a href="http://127.0.0.1:3000" target="_blank" rel="noopener noreferrer">Grafana ↗</a>
-      <a href="http://127.0.0.1:9090" target="_blank" rel="noopener noreferrer">Prometheus ↗</a></div></section>` :
+    ${simulated() ? `<div class="actions"><a href="http://127.0.0.1:3000" target="_blank" rel="noopener noreferrer">Grafana ↗</a>
+      <a href="http://127.0.0.1:9090" target="_blank" rel="noopener noreferrer">Prometheus ↗</a></div>` : ""}</section>` :
     `<section class="card summary"><div class="split"><h2>Mes quotas</h2>${badge("60 secondes","neutral")}</div>
-      ${quota("Requêtes", data.window.requests, user.rpm)}${quota("Tokens", data.window.tokens, user.tpm)}
+      ${data.window ? quota("Requêtes", data.window.requests, user.rpm) + quota("Tokens", data.window.tokens, user.tpm) :
+        `<p>${user.rpm} requêtes et ${num(user.tpm)} tokens par minute</p><small>Solde de la fenêtre indisponible</small>`}
       <small>Limites communes à vos deux agents.</small></section>`;
-  const breakdown = models.map(m => {
-    const subset = rows.filter(r => r.model === m.alias);
-    return `<tr><td><strong>${m.name}</strong></td><td>${num(sum(subset,"requests"))}</td>
+  const aliases = [...new Set(rows.map(r => r.model))];
+  const breakdown = aliases.map(alias => {
+    const subset = rows.filter(r => r.model === alias);
+    return `<tr><td><strong>${esc(alias.replace("local-qwen-", "qwen3:"))}</strong></td><td>${num(sum(subset,"requests"))}</td>
       <td>${num(sum(subset,"input"))}</td><td>${num(sum(subset,"output"))}</td><td>${num(sum(subset,"errors"))}</td></tr>`;
   });
   return heading(admin ? "Vue d’ensemble" : "Bonjour, " + esc(user.name.split(" ")[0]),
-    admin ? "Activité de la plateforme · 7 derniers jours" : "Votre activité sur les 7 derniers jours",
+    admin ? (data.scope || "Activité de la plateforme") + " · 7 derniers jours" : "Votre activité sur les 7 derniers jours",
     admin ? button("people","Gérer les utilisateurs","people","primary") :
       button("wizard","Configurer un agent","arrow","primary")) + totals +
     `<div class="grid dash">${chart()}${panel}</div>
-    <section class="card stack activity"><div class="split"><h2>Activité par modèle</h2>${badge("Données simulées","neutral")}</div>
+    <section class="card stack activity"><div class="split"><h2>Activité par modèle</h2>${badge(usageLabel(),"neutral")}</div>
     ${table(["Modèle","Requêtes","Entrée","Sortie","Erreurs"], breakdown)}</section>`;
 }
 
@@ -177,7 +193,7 @@ function catalogue() {
       return `<article class="card stack model-card">
         <div class="row"><span class="tile ${i ? "purple":""}">${icon("models")}</span>
           <div><h2>${m.name.replace("qwen3:", "Qwen3 ")} </h2><code>${m.alias}</code></div>
-          ${badge(m.available ? "Disponible" : "Indisponible", m.available ? "" : "warn")}</div>
+          ${badge(m.available === null ? "État inconnu" : m.available ? "Disponible" : "Indisponible", m.available ? "" : "warn")}</div>
         <p class="description">${m.description}</p>
         <div class="detail">${stat("Contexte", m.context, " tokens")}<div><small>Moteur</small><strong>${m.engine}</strong></div>
         <div><small>Accès</small><strong>${isAdmin() ? "Selon profil" : "Autorisé"}</strong></div></div>
@@ -206,7 +222,7 @@ function keys() {
       ${button("revoke:"+k.alias,"Révoquer",null,"danger")}</div></div>` : ""}
     ${k.state === "uncertain" ? `<p class="alert">Vérifiez cet alias avant de créer une autre clé. Toute clé retrouvée sera révoquée.</p>
       ${button("reconcile:"+k.alias,"Vérifier et révoquer","refresh")}` : ""}</article>`).join("");
-  return heading("Clés virtuelles", isAdmin() ? "Identités et révocations de la démonstration" :
+  return heading("Clés virtuelles", isAdmin() ? "Identités et révocations" :
     "Une seule clé pour Claude Code et OpenCode. Les quotas restent liés à votre compte.", create) +
     (cards || `<section class="card empty"><span class="tile">${icon("keys")}</span>
       <h2>Aucune clé virtuelle</h2><p>${isAdmin() ? "Aucune émission enregistrée." :
@@ -226,13 +242,13 @@ async function wizard() {
   if (key) {
     const config = await api("wizard/configure", selection);
     output = `<div class="split"><h2>Configuration locale</h2>${button("copy","Copier","copy")}</div>
-      <div class="tip"><strong>Instructions pour la future connexion réelle</strong><br>
-      La clé de démonstration fonctionne uniquement dans le simulateur. Utilisez un terminal dédié et un dossier vide.</div>
+      <div class="tip"><strong>${simulated() ? "Instructions pour la future connexion réelle" : "Configuration des agents"}</strong><br>
+      ${simulated() ? "La clé de démonstration fonctionne uniquement dans le simulateur." : "Utilisez uniquement la clé associée à votre compte."} Utilisez un terminal dédié et un dossier vide.</div>
       <div><small>Adresse API</small><br><code>${config.endpoint}</code></div>
       <pre id="commands">${esc(config.commands)}</pre>
       <small>${selection.agent === "claude" ? "Utilisez les paramètres avec --settings ./claude-settings.json et --strict-mcp-config." :
         "Utilisez le profil lab avec --standalone et --agent lab."} La saisie de la clé est masquée. Après utilisation, effacez la variable avec <code>${esc(config.cleanup)}</code>.</small>
-      <div class="actions">${button("check","Tester la connexion simulée","monitor","primary")}</div><p id="result" role="status"></p>`;
+      <div class="actions">${button("check",simulated() ? "Tester la connexion simulée" : "Vérifier la clé côté serveur","monitor","primary")}</div><p id="result" role="status"></p>`;
   }
   return heading("Configurer un agent","Préparez vos paramètres pour le gateway local.") +
     `<div class="grid wizard"><section class="card stack"><h2>Votre environnement</h2>
@@ -257,11 +273,11 @@ function people() {
       <td>${badge(u.enabled ? "Actif" : "Suspendu", u.enabled ? "" : "neutral")}</td>
       <td>${u.models.join("<br>") || "—"}</td><td>${u.role === "admin" ? "Administration" :
         u.rpm + " req. · " + num(u.tpm) + " tok."}</td>
-      <td>${u.role === "student" ? button("edit:"+u.id,"Modifier") : ""}</td></tr>`))}</section>`;
+      <td>${u.role === "student" ? button("edit:"+u.id,"Modifier") : ""} ${!simulated() && u.role === "student" && u.enabled ? button("sync:"+u.id,"Synchroniser") : ""}</td></tr>`))}</section>`;
 }
 async function audit() {
   const entries = await api("admin/audit");
-  return heading("Journal d’audit", "100 derniers événements · Démonstration locale") +
+  return heading("Journal d’audit", "100 derniers événements") +
     `<section class="card">${table(["Date","Compte","Action","Cible"],entries.map(r =>
       `<tr><td>${date(r.at)}</td><td>${esc(r.actor || "—")}</td><td>${esc(r.action)}</td>
       <td>${esc(r.target || "—")}</td></tr>`))}</section>`;
@@ -292,14 +308,14 @@ function keyAction(action, alias) {
   const text = {issue:"La clé couvre tous vos modèles autorisés. Conservez le secret dès sa création.",
     rotate:"La clé actuelle sera révoquée avant la création. Vos compteurs seront conservés.",
     revoke:"Les deux agents perdront immédiatement l’accès avec cette clé.",
-    reconcile:"Le simulateur vérifie le propriétaire de l’alias et révoque toute clé retrouvée."}[action];
+    reconcile:"Le portail vérifie le propriétaire de l’alias et révoque toute clé retrouvée."}[action];
   dialog(title,`<form class="stack" id="key-form" data-action="${action}" data-alias="${alias || ""}">
-    <p>${text}</p>${issue ? `<label>Durée<select name="days"><option value="1">1 jour</option>
+    <p>${text}</p>${issue && !simulated() ? "<p>Durée maximale de recette · 15 minutes</p>" : issue ? `<label>Durée<select name="days"><option value="1">1 jour</option>
       <option selected value="7">7 jours</option><option value="30">30 jours</option></select></label>` : ""}
       <button class="primary">Confirmer</button></form>`);
 }
 function showSecret(result) {
-  dialog("Votre clé de démonstration",`<p>Copiez-la maintenant. Après fermeture, le secret sera définitivement masqué.</p>
+  dialog(simulated() ? "Votre clé de démonstration" : "Votre clé étudiante",`<p>Copiez-la maintenant. Après fermeture, le secret sera définitivement masqué.</p>
     <code class="secret" id="secret"></code><small>Expiration · ${date(result.expires)}</small>
     <div class="actions">${button("copy-secret","Copier la clé","copy","primary")}${button("close","Terminer")}</div>`);
   modal.querySelector("#secret").textContent = result.secret;
@@ -372,10 +388,14 @@ async function click(action) {
     await navigator.clipboard.writeText(target.textContent);
     return notify("Copié dans le presse-papiers.");
   }
+  if (name === "sync") {
+    await api("admin/users/" + value + "/sync", {});
+    return notify("Droits confirmés par LiteLLM.");
+  }
   if (name === "check") {
     const result = await api("wizard/check", selection);
     const status = document.querySelector("#result");
-    if (status) status.textContent = "Connexion simulée réussie · " + result.route + " · " + result.model;
+    if (status) status.textContent = (simulated() ? "Connexion simulée réussie · " : "Alias et droits vérifiés · ") + result.route + " · " + result.model;
   }
 }
 function report(error) {
@@ -422,7 +442,6 @@ window.addEventListener("pageshow", event => {
 });
 navigate("dashboard").catch(error => {
   if (!app.firstChild) {
-    login();
     report(error);
   }
 });

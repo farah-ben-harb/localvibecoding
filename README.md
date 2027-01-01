@@ -84,6 +84,10 @@ The [machine 5 agent protocol](docs/machine5-agent-benchmark.md) defines a futur
 
 The [local demo](docs/portal-guide.md) provides student and administrator dashboards, a model catalog, virtual key management and an agent setup wizard. It runs with SQLite and a simulated LiteLLM client. The catalog reads historical benchmark results. See the [architecture decision](docs/adr/0009-self-service-portal.md), [validation report](docs/portal-validation.md) and [approval-dependent acceptance protocol](docs/portal-acceptance.md).
 
+The [LiteLLM client](docs/portal-litellm-client.md) passed [offline validation](docs/portal-integration-validation.md) and [isolated administrative acceptance](docs/portal-admin-recipe-report.md) without inference. The [Ubuntu quota qualification](docs/portal-quota-ci.md) identified a rate-counter reset after a proxy restart. The [Redis qualification](docs/portal-redis-validation.md) verified shared limits across two workers, key rotation, a Redis crash and worker restarts.
+
+The [Windows preflight](docs/portal-e2e-validation.md) documented the local resource limits. The [Ubuntu CPU acceptance report](docs/portal-e2e-ubuntu.md) records the real Qwen3 1.7B sessions with Claude Code and OpenCode, the shared key, the quota tests and the remaining response-format observations.
+
 ## Tests and verification
 
 Run the unit tests from the project root after preparing the locked Python environment.
